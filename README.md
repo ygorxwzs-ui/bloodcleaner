@@ -1,222 +1,249 @@
-![BloodCleaner: Clear agent logs and caches from your home directory. Scattered pixels form a red drop.](assets/cover.png)
+# ![BloodCleaner](assets/cover.png)
 
-# bloodcleaner
+<p align="center">
+  <strong>Windows CLI and MCP server</strong> written in <a href="https://github.com/anomalyco/blood">Blood</a><br>
+  Find temporary files, build caches and agent logs in your home directory. No API key required.
+</p>
 
-A deterministic residue cleaner for your home directory, written in [Blood](https://github.com/anomalyco/blood).
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> &ensp;
+  <a href="#cli">CLI</a> &ensp;
+  <a href="#rules">Rules</a> &ensp;
+  <a href="#recovery">Recovery</a> &ensp;
+  <a href="#mcp">MCP</a> &ensp;
+  <a href="#schedule">Schedule</a> &ensp;
+  <a href="#repository">Repository</a>
+</p>
 
-AI tools and builds leave a trail: `.tmp` files, `__pycache__`, `.next`, agent debug logs. `bloodcleaner` finds that residue with fixed rules, moves it into a central store, and permanently deletes the N oldest stored items on every run. No model, no tokens, no judgement calls — the same home produces the same result every time.
+> [!CAUTION]
+> **Start with `scan`.** Running `bloodcleaner` without arguments moves all matches and permanently deletes up to **10** stored items. That can include files it just moved. Deletion bypasses the Recycle Bin.
 
-[What it does](#what-it-does) · [Quick start](#quick-start) · [CLI](#cli) · [Rules](#rules) · [What it leaves alone](#what-it-leaves-alone) · [The store](#the-store) · [MCP server](#mcp-server) · [Hidden schedule](#hidden-schedule) · [Repository](#repository) · [Limits](#limits)
+## <img src="assets/icons/square-terminal.svg" width="32" height="24" alt="">Quick start
 
-## What it does
-
-Every run is three steps, in this order:
-
-1. **Scan** — walk the home directory and classify each candidate with the rules in `rules.blood`.
-2. **Store** — rename each candidate into `~/.bloodcleaner/store/YYYY-MM-DD/<project>/NNNN/` and record where it came from, then append to `audit.log`.
-3. **Purge** — permanently delete the N oldest stored entries (date, project, sequence order). `--purge` defaults to `10`.
-
-The store is a bounded queue, not an archive. When a run collects fewer than N items, it deletes what it just collected. The store only keeps the overflow, and later runs drain it N items at a time. Use `--purge 0` to collect without deleting anything, or `scan` to look without touching anything.
-
-Nothing is sent to a network and no LLM is involved. Deletion does not go to the Recycle Bin.
-
-## Quick start
-
-Requirements: Windows (the scheduler uses Task Scheduler and WScript), [Blood](https://github.com/anomalyco/blood) 0.0.30 with its clang/LLVM toolchain, and `git` on `PATH` for the tracked-file check.
+Use PowerShell on Windows with [Blood 0.0.30](https://github.com/anomalyco/blood/tree/v0.0.30), its native Clang/LLVM toolchain and Git on `PATH`. Build both executables from source:
 
 ```powershell
-blood pkg update
-blood build bloodcleaner.main -o dist\bloodcleaner.exe
-blood build bloodcleaner.mcp.main -o dist\bloodcleaner-mcp.exe
+$repo = 'ygorxwzs-ui/bloodcleaner'
+git clone "https://github.com/$repo.git"
+cd bloodcleaner
+New-Item -ItemType Directory -Force dist
+
+blood build bloodcleaner.main `
+  -o dist\bloodcleaner.exe
+blood build bloodcleaner.mcp.main `
+  -o dist\bloodcleaner-mcp.exe
 ```
 
-Point it at a throwaway directory first, then at your real home:
+### Try a read-only scan
+
+Create a fresh folder with two files. Only `draft.tmp` should appear in the results.
 
 ```powershell
-$fakeHome = "D:\Temp\cleaner-try"
-dist\bloodcleaner.exe scan --home $fakeHome       # read-only: what would be collected
-dist\bloodcleaner.exe run  --home $fakeHome --purge 5
-dist\bloodcleaner.exe scan                        # your real home, still read-only
-dist\bloodcleaner.exe run --purge 10              # collect, then delete the 10 oldest
+$name = [IO.Path]::GetRandomFileName()
+$demo = Join-Path $env:TEMP $name
+$dir = Join-Path $demo Downloads
+New-Item -ItemType Directory $dir `
+  -ErrorAction Stop | Out-Null
+Set-Content "$dir\draft.tmp" "sample"
+Set-Content "$dir\notes.md" "keep"
+
+.\dist\bloodcleaner.exe scan --home $demo
 ```
 
-`dist\` is ignored by Git; build the binaries locally.
+Look for `candidates=1` and `[temp]` beside `draft.tmp`. Both files are still in `Downloads`. To preview your configured home directory, omit `--home`:
 
-## CLI
+```powershell
+.\dist\bloodcleaner.exe scan --limit 100
+```
 
-`bloodcleaner` with no command runs `run`. A leading flag (`bloodcleaner --purge 5`) also means `run`.
+## <img src="assets/icons/terminal.svg" width="32" height="24" alt="">CLI
 
-| Command | What it does | Defaults |
-|---|---|---|
-| `run [--purge N] [--home PATH] [--quiet]` | Scan, collect into the store, then delete the N oldest stored items. `--quiet` prints only when something was collected or purged. | `N=10` |
-| `scan [--limit N] [--home PATH]` | List candidates and exit. Alias: `dry-run`. Touches nothing. | `N=50` |
-| `status [--home PATH]` | Show the store path, items waiting, original bytes, number of dates and the oldest date. | |
-| `schedule [--interval MIN] [--purge N] [--exe PATH]` | Register the hidden per-user scheduled task `BloodCleaner` running `run --quiet --purge N`. See [Hidden schedule](#hidden-schedule). | `60` min, `10` |
-| `unschedule` | Delete the `BloodCleaner` task. | |
-| `help` (`--help`, `-h`) | Print usage. Exit code is `0` on success and `1` on bad input or a missing home. | |
+| Command | Effect |
+| :--- | :--- |
+| `scan` | Preview matches. `--limit N` controls how many paths you see (default **50**). |
+| `status` | Inspect the store: item count, recorded bytes and oldest collection date. |
+| `run` | **Move** all matches, then **delete** up to 10 stored items. Set `--purge N` to change the count. |
+| `run -p 0` | Same as `run --purge 0`. Move all matches and keep every stored item. |
+| `schedule` | Register a recurring [Windows task](#schedule). |
+| `unschedule` | Remove the task. Stored files stay in place. |
+| `help` | Print command syntax and options. |
 
-Home is resolved in this order: `--home`, `BLOODCLEANER_HOME`, `USERPROFILE`, `HOME`. Both `scan` and `run` report `candidates`, `skipped_tracked`, `visited` and `truncated`; `run` also reports `collected`, `failed` and `purged/N`.
+**The purge limit only controls deletion.** With an empty store, three matches and `--purge 2`, all three move and one remains. A later run can purge that last entry even if the scan finds nothing new.
 
-## Rules
+<details>
+<summary><strong>Paths, aliases and report fields</strong></summary>
 
-Rules live in `rules.blood`, match names case-insensitively, and have three categories:
+- `scan`, `run` and `status` resolve the root in this order: `--home PATH`, `BLOODCLEANER_HOME`, `USERPROFILE`, `HOME`. Each root has its own `.bloodcleaner` directory.
+- `dry-run` aliases `scan`. `-p` means `--purge`; `-q` means `--quiet`. Use `help`, `-h` or `--help` for usage. Starting with a flag such as `--home` implies `run`.
+- `--quiet` suppresses the summary when nothing moves or gets purged. Check `failed` and `audit.log` for collection errors. `run` can exit successfully with failed moves.
+- The walker visits up to 60,000 entries. `truncated=true` signals the visit cap. The depth limit of 16 and unreadable directories can also prevent a complete scan without setting that flag.
+- `--limit` only shortens the preview. A subsequent `run` scans again and processes all matches it finds. `skipped_tracked` counts candidates skipped because of the Git check.
 
-| Category | Matches | Where |
-|---|---|---|
-| `temp` | Files with prefix `~$` or `.~`; suffix `.tmp`, `.temp`, `.bak`, `.orig`, `.swp`, `.swo`, `.part`, `.crdownload`, `~`; names `.DS_Store`, `Thumbs.db`; names containing `-copy.`, ` - copy.`, `_copy.`, `(copy).` | Anywhere outside protected paths |
-| `cache` | Directories `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `.next`, `.nuxt`, `.turbo`, `.parcel-cache`, `.vite`, `.svelte-kit`, `.angular`, `.gradle`, `.eggs`, `.hypothesis`, `.output`; files `.pyc`, `.pyo`, `.tsbuildinfo` | Anywhere outside protected paths |
-| `cache` | Build directories `dist`, `build`, `target`, `out`, `coverage` | Only beside a project manifest such as `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, `Makefile`, `CMakeLists.txt`, `build.gradle`, `tsconfig.json` |
-| `agent` | Directories `.playwright-mcp`, `.aider.tags.cache.*`; files `aider.chat.history.md`, `aider.input.history`, `aider.llm.history` (with or without a leading dot), `claude-debug.log`, `gemini-debug.log`, `codex-debug.log`, `mcp-debug.log`, `claude-code-debug.log`, `copilot-debug.log`, and names starting with `claude-debug-` or `mcp-debug-` | Anywhere outside protected paths |
+</details>
 
-Everything else is left where it is. Real names such as `temp_dir.py`, `tmp_notes.md` or `Untitled.figcraft` are not residue; the tests pin that down.
+## <img src="assets/icons/list-filter.svg" width="32" height="24" alt="">Rules
 
-## What it leaves alone
+BloodCleaner matches names, so a `.bak` file can be a valuable backup and a `.crdownload` can still be downloading. Review the paths before moving anything.
 
-- **Files tracked by Git.** Inside any directory containing `.git`, a candidate is skipped when `git ls-files -- <path>` lists it. If `git` cannot run, the candidate is treated as tracked and protected.
-- **Protected directories.** The walker never enters these: `AppData` and Windows shell folders, `OneDrive*` (deleting there would sync everywhere), secrets and tool state (`.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.docker`, `.config`, `.cache`, `.local`, `.vscode`, `.cursor`, `.git`, `.bloodcleaner`), installed dependencies and agent state (`node_modules`, `.codex`, `.claude`, `.gemini`, `.agents`, `.aider`, `.9remote`), plus `Vencord` and `Saved Games`. The full list is in `is_skip_dir` in `rules.blood`.
-- **Hidden entries** reported as hidden by the filesystem.
-- **Whitelisted paths.** `~/.bloodcleaner/whitelist.txt`, one path relative to home per line; `#` starts a comment. A line protects that path and everything below it. A line equal to a project key (the first folder under home, or `home` for items directly in home) protects that whole project:
+| Category | Examples |
+| :--- | :--- |
+| `temp` | `draft.tmp`, `report.bak`, `photo - Copy.jpg`, `download.part` |
+| `cache` | `__pycache__`, `.next`, `.gradle`, `*.pyc`, `*.tsbuildinfo` |
+| `cache` · build output | `dist`, `build`, `target`, `out`, `coverage` only beside a recognized manifest such as `package.json` or `Cargo.toml` |
+| `agent` | `.playwright-mcp`, `.aider.chat.history.md`, `claude-debug.log`, `mcp-debug-*` |
 
-  ```text
-  # keep the build folder of this project
-  Projects\precious\build
+### Protect a path
 
-  # keep everything under Desktop\keep-me
-  Desktop\keep-me
-  ```
-
-- **Scan limits.** At most 60,000 entries visited and 16 levels deep. Reaching the visit cap sets `truncated=true` and stops the scan.
-
-There is no TTL and no size heuristic. Age only sets the purge order.
-
-## The store
+Create `.bloodcleaner/whitelist.txt` under the selected root. Add one path per line, using either slash style. Lines beginning with `#` are comments.
 
 ```text
-%USERPROFILE%\.bloodcleaner\          ($HOME/.bloodcleaner)
-├── bin\
-│   └── bloodcleaner.exe              binary used by the hidden task (you copy it here)
-├── run-hidden.vbs                    launcher that runs the cleaner with no window
-├── whitelist.txt                     paths to protect, one per line (# comments)
-├── audit.log                         TSV log: collect / collect_failed / purge
-└── store\
-    └── 2027-01-01\                   UTC date of the run that collected the item
-        ├── home\                     item that sat directly in home
-        │   └── 0001\
-        │       ├── meta.txt          where it came from, what it is, how big
-        │       └── payload\
-        │           └── draft.tmp     the moved item, original file or folder name
-        └── Downloads\                first folder under home = project
-            └── 0001\
+# Keep a project and a backup
+Projects/portfolio
+Downloads/report.bak
+```
+
+**Protect the entire directory if its name matches a rule.** BloodCleaner moves a matching directory as one item, without checking each file inside. For example, protect `.gradle` to keep the configuration inside it. Scan again to verify your exclusions.
+
+<details>
+<summary><strong>Git checks, skipped folders and exact patterns</strong></summary>
+
+The scanner skips entries marked hidden by the filesystem and folders such as `.git`, `.bloodcleaner`, `node_modules`, `OneDrive*`, `AppData`, `.ssh`, `.config`, `.codex` and `.claude`. Desktop and Downloads are in scope by default.
+
+Inside a detected repository, BloodCleaner skips a candidate when `git ls-files -- <path>` lists tracked files. Untracked and ignored files can still match. The check relies on Git output; nested repositories and Git errors can leave files unprotected.
+
+An exclusion can be an absolute path, a path relative to the root or a project key. The key is the first directory under the root, or `home` for direct matches. Exclusions affect future scans. They do not protect entries already in the store from purging.
+
+See [the matching rules](rules.blood) for all names and manifests, [the walker](engine.blood) for traversal and [the tests](rules_tests.blood) for examples of names that must stay, including `temp_dir.py`.
+
+</details>
+
+## <img src="assets/icons/archive.svg" width="32" height="24" alt="">Recovery
+
+Here’s what `run --purge 0` does in the [test folder](#try-a-read-only-scan). `notes.md` stays in place. BloodCleaner moves `draft.tmp` into `payload/` and records its original path in `meta.txt`.
+
+![Downloads/draft.tmp moves to the payload folder of entry 0001. The store keeps its metadata alongside the payload.](assets/collection.svg)
+
+```text
+.bloodcleaner/
+├── whitelist.txt
+├── audit.log
+└── store/
+    └── YYYY-MM-DD/         UTC date
+        └── Downloads/      project key
+            └── 0001/       entry
                 ├── meta.txt
-                └── payload\
-                    └── report - Copy.docx
+                └── payload/
+                    └── draft.tmp
 ```
 
-`meta.txt` looks like this:
+### Restore a file before the next purge
 
-```text
-path=C:\Users\you\Downloads\draft.tmp
-rel=Downloads\draft.tmp
-project=Downloads
-category=temp
-bytes=18432
-collected_at=2027-01-01T12:00:00Z
-```
+1. Pause cleanup. If you enabled the task, run `.\dist\bloodcleaner.exe unschedule` and verify it stopped.
+2. Find the entry in `store/`. Read `path=` in `meta.txt` and check whether the original path is already occupied.
+3. Move the item from `payload/` back manually. Keep both copies if a new file exists there. [Exclude the path](#protect-a-path) before the next run.
 
-`audit.log` appends one tab-separated line per event:
+Once a purge removes an entry, BloodCleaner cannot restore it. Check your backups.
 
-```text
-2027-01-01T12:00:00Z	collect	temp	Downloads	C:\Users\you\Downloads\draft.tmp	18432
-2027-01-01T12:00:00Z	purge	Downloads	C:\Users\you\Downloads\draft.tmp	18432
-```
+<details>
+<summary><strong>Purge order, storage size and audit log</strong></summary>
 
-Collection is a `rename`, so a candidate that is locked or on another volume stays in place and is logged as `collect_failed`. `bytes` is the file size at collection; directories are recorded as `0`, so `status` totals cover files only.
+The engine sorts directory names by UTC collection date, then project key, then entry name. Within one date, the project name takes priority over the exact collection time. There is no grace period or automatic size limit.
 
-## MCP server
+`meta.txt` records `path`, `rel`, `project`, `category`, `bytes` and `collected_at`. Directories count as one item with zero recorded bytes, so `status` can understate disk usage. A manual restore leaves the entry's metadata behind.
 
-`bloodcleaner-mcp.exe` is a stdio MCP server: one JSON-RPC message per line, same engine and same home resolution (`BLOODCLEANER_HOME`, `USERPROFILE`, `HOME`).
+Collection uses a filesystem rename. Locked files or moves across volumes can fail. `audit.log` records `collect`, `collect_failed` and `purge` events as tab-separated lines. It contains local paths; redact them before sharing.
 
-| Tool | Arguments | Result |
-|---|---|---|
-| `scan` | `limit`: integer ≥ 1, default 50, max 500 | Candidate list, one line per item |
-| `run` | `purge`: integer ≥ 0, default 10 | Same summary as the CLI `run` |
-| `status` | none | Same summary as the CLI `status` |
+</details>
 
-Arguments reject unknown fields (`additionalProperties: false`), and an unknown tool name returns an error instead of being ignored. Example client configuration:
+## <img src="assets/icons/plug.svg" width="32" height="24" alt="">MCP
+
+For clients that use `mcpServers`, replace the example paths with absolute paths to the executable and a **dedicated test folder**. The server uses stdio and reads one JSON-RPC message per line.
 
 ```json
 {
   "mcpServers": {
     "bloodcleaner": {
-      "command": "C:\\path\\to\\bloodcleaner\\dist\\bloodcleaner-mcp.exe"
+      "command":
+        "D:\\tools\\bloodcleaner-mcp.exe",
+      "env": {
+        "BLOODCLEANER_HOME": "D:\\demo"
+      }
     }
   }
 }
 ```
 
-`run` from MCP performs the same collect-and-purge as the CLI. There is no dry-run flag inside MCP; call `scan` first.
+| Tool | Input | Behavior |
+| :--- | :--- | :--- |
+| `scan` | `{"limit":25}` | Preview up to 500 matches. Default: 50. |
+| `status` | `{}` | Read the store summary. |
+| `run` | `{"purge":0}` | Move matches. Omitting `purge` also deletes up to 10 stored items. |
 
-## Hidden schedule
+Require approval for `run` in your client. The server rejects unknown fields, including a per-call `home` override. Without `BLOODCLEANER_HOME`, it falls back to `USERPROFILE` or `HOME`.
 
-Scheduling is opt-in and Windows-only. Copy the binary to `%USERPROFILE%\.bloodcleaner\bin\bloodcleaner.exe` (or pass `--exe PATH`), then:
+## <img src="assets/icons/calendar-clock.svg" width="32" height="24" alt="">Schedule
+
+Windows scheduling is opt-in. The `BloodCleaner` task runs without a console window every **60 minutes** by default. Each default run can permanently delete **10** items.
+
+<details>
+<summary><strong>Configure, verify or remove the Windows task</strong></summary>
+
+Review a scan of the account's home first. The launcher does **not** forward `--home` to future runs. The task resolves its root from its own environment. Registering it replaces any existing task named `BloodCleaner`.
+
+`schedule` looks for `.bloodcleaner\bin\bloodcleaner.exe` by default. To use a different stable location, pass its absolute path with `--exe`. This example moves files every hour with deletion disabled. The store can keep growing.
 
 ```powershell
-dist\bloodcleaner.exe schedule --interval 60 --purge 10
-dist\bloodcleaner.exe unschedule
+$bin = '.\dist\bloodcleaner.exe'
+$exe = (Resolve-Path $bin).Path
+& $exe schedule --exe "$exe" `
+  --interval 60 --purge 0
+schtasks /query /tn BloodCleaner
 ```
 
-`schedule` writes `%USERPROFILE%\.bloodcleaner\run-hidden.vbs`:
+Verify the task in Windows Task Scheduler. The CLI does not check the exit code of `schtasks.exe`. The task requires Windows Script Host to run `.bloodcleaner\run-hidden.vbs`.
 
-```vbscript
-Set sh = CreateObject("WScript.Shell")
-sh.Run Chr(34) & "C:\Users\you\.bloodcleaner\bin\bloodcleaner.exe" & Chr(34) & " run --quiet --purge 10", 0, False
+To remove the schedule:
+
+```powershell
+.\dist\bloodcleaner.exe unschedule
+schtasks /query /tn BloodCleaner
 ```
 
-and registers a per-user task named `BloodCleaner`:
+The query should report that the task no longer exists.
+
+</details>
+
+## <img src="assets/icons/folder-tree.svg" width="32" height="24" alt="">Repository
 
 ```text
-schtasks /create /tn BloodCleaner /tr "wscript.exe \"...\run-hidden.vbs\"" /sc minute /mo 60 /f
+bloodcleaner/
+├── main.blood          CLI and scheduler
+├── mcp.blood           Stdio server
+├── engine.blood        Scan and storage
+├── rules.blood         Match and skip
+├── rules_tests.blood   Rule tests
+├── package.blood       Manifest
+├── package.lock        Dependency pins
+├── assets/
+│   ├── cover.svg       Editable artwork
+│   ├── cover.png       README cover
+│   ├── collection.svg  Store diagram
+│   └── icons/          Lucide and license
+├── AGENTS.md           Build notes
+└── README.md
 ```
 
-The `0` in `Run` hides the console window; `--quiet` keeps runs silent unless something was collected or purged. The task belongs to the current user and the tool never asks for elevation. Nothing registers it automatically — building or running `run` leaves the scheduler untouched.
-
-## Repository
-
-```text
-bloodcleaner\
-├── assets\
-│   ├── cover.svg              cover source; Anton + IBM Plex Mono embedded
-│   └── cover.png              1600 × 900 render for the README
-├── rules.blood                categories, name rules, manifest and skip rules
-├── rules_tests.blood          5 tests: names, cache/build dirs, manifests, agent, skips
-├── engine.blood               scan, git check, store layout, collect, purge, status, run
-├── main.blood                 CLI: parsing, formatting, schedule/unschedule
-├── mcp.blood                  MCP stdio server: scan, run, status
-├── package.blood              entry bloodcleaner.main; deps mcp, mcp.stdio
-├── package.lock               pinned to Blood v0.0.30
-├── AGENTS.md                  Blood package reminder: check and test after edits
-├── .gitattributes             LF line endings
-└── .gitignore                 .blood\, compiled artifacts, /bloodcleaner
-```
-
-Dependencies flow one way: `main.blood` and `mcp.blood` call `engine.blood`, which calls `rules.blood`. `rules.blood` is pure functions over names, so its tests need no filesystem.
-
-To check the package locally (both commands are headless):
+Both [the CLI](main.blood) and [the MCP server](mcp.blood) use [the same engine](engine.blood). To check the package and run its tests:
 
 ```powershell
 blood check --all-errors
 blood test
 ```
 
-## Limits
-
-- Permanent means permanent: purged items are deleted from disk, not moved to the Recycle Bin. The store exists for transparency and ordering, not as a backup.
-- Purging is FIFO by stored date, project name and sequence number — not by file age, size or category.
-- Name rules are intentionally generic. A `.bak` file you care about needs a whitelist line, and collecting `.gradle` or `.next` costs a rebuild the next time the tool runs.
-- `schedule` and `unschedule` shell out to `schtasks.exe` and `wscript.exe`; they assume a normal Windows user profile where per-user tasks are allowed.
-- `scan` walks up to 60,000 entries and 16 levels. A truncated scan is reported, never silently treated as complete.
-- The MCP server has no `--home` override; point it at another directory only through `BLOODCLEANER_HOME`.
-
 ---
 
-Written in Blood.
+<p align="center">
+  <a href="#quick-start">Back to quick start</a> &nbsp;·&nbsp;
+  <a href="https://github.com/ygorxwzs-ui/bloodcleaner/issues">Report an issue</a> &nbsp;·&nbsp;
+  <a href="assets/icons/LICENSE.txt">Icon credits</a>
+</p>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 228" width="1520" height="456" role="img" aria-labelledby="title desc">
+  <title id="title">Collecting one file with run --purge 0</title>
+  <desc id="desc">Downloads/notes.md stays in place. Downloads/draft.tmp moves to the payload folder of store entry 0001. Its original path is recorded in meta.txt.</desc>
+  <!-- Folder and archive: Lucide. See icons/LICENSE.txt. -->
+  <rect width="760" height="228" rx="6" fill="#191717"/>
+  <path d="M0 61H760" stroke="#403b38"/>
+  <g font-family="Consolas, 'Liberation Mono', monospace" font-size="22" fill="#f7f5f0">
+    <text x="28" y="39"><tspan fill="#ff596b">&gt;</tspan> run --home $demo --purge 0</text>
+    <text x="730" y="38" text-anchor="end" font-size="18" fill="#d3c8b9">1 moved · 0 deleted</text>
+    <g fill="none" stroke="#ff596b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path transform="translate(28 87)" d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+      <g transform="translate(429 87)">
+        <rect width="20" height="5" x="2" y="3" rx="1"/>
+        <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>
+      </g>
+    </g>
+    <text x="66" y="106" font-weight="bold">Downloads/</text>
+    <text x="467" y="106" font-weight="bold">Store entry 0001/</text>
+    <path d="M40 121V183H65M40 141H65M441 121V183H466M441 141H466" stroke="#958a82" fill="none" stroke-width="1.5"/>
+    <g fill="#d3c8b9">
+      <text x="78" y="148">notes.md</text>
+      <text x="479" y="148">meta.txt</text>
+    </g>
+    <text x="78" y="190" fill="#ff7180">draft.tmp</text>
+    <text x="479" y="190">payload/<tspan fill="#ff7180">draft.tmp</tspan></text>
+    <g fill="#ff596b">
+      <path opacity=".44" d="M220 177h5v5h-5zM246 188h4v4h-4zM265 171h5v5h-5zM282 184h3v3h-3z"/>
+      <path d="M235 179h7v7h-7zM259 181h6v6h-6zM279 177h6v6h-6zM293 180h5v5h-5zM305 181h106v3H305z"/>
+      <path d="m400 171 12 11.5-12 11.5" fill="none" stroke="#ff596b" stroke-width="3"/>
+    </g>
+  </g>
+</svg>
