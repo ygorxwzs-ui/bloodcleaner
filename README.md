@@ -6,13 +6,20 @@
 </p>
 
 <p align="center">
+  <a href="https://buymeacoffee.com/ygorxwzs0"><img src="assets/support/buy-me-a-coffee.svg" width="156" height="44" alt="Buy Me a Coffee"></a> &nbsp;
+  <a href="https://github.com/sponsors/ygorxwzs-ui"><img src="assets/support/github-sponsors.svg" width="156" height="44" alt="GitHub Sponsors"></a>
+</p>
+
+<p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> &ensp;
   <a href="#cli">CLI</a> &ensp;
   <a href="#rules">Rules</a> &ensp;
   <a href="#recovery">Recovery</a> &ensp;
   <a href="#mcp">MCP</a> &ensp;
   <a href="#schedule">Schedule</a> &ensp;
-  <a href="#repository">Repository</a>
+  <a href="#repository">Repository</a> &ensp;
+  <a href="CONTRIBUTING.md"><strong>Contribute</strong></a> &ensp;
+  <a href="https://github.com/ygorxwzs-ui/bloodcleaner/compare"><strong>Open a PR</strong></a>
 </p>
 
 > [!CAUTION]
@@ -228,7 +235,10 @@ bloodcleaner/
 │   ├── cover.svg       Editable artwork
 │   ├── cover.png       README cover
 │   ├── collection.svg  Store diagram
-│   └── icons/          Lucide and license
+│   ├── icons/          Lucide and license
+│   └── support/        Support buttons
+├── .github/            PR template
+├── CONTRIBUTING.md     Contributor guide
 ├── AGENTS.md           Build notes
 └── README.md
 ```
@@ -239,6 +249,14 @@ Both [the CLI](main.blood) and [the MCP server](mcp.blood) use [the same engine]
 blood check --all-errors
 blood test
 ```
+
+### Help improve BloodCleaner
+
+Found a file that `scan` should leave alone? [Report a false positive](https://github.com/ygorxwzs-ui/bloodcleaner/issues/new) with a made-up path and the expected result. Please keep real paths and logs private.
+
+For a rule change, include a test for a file that should match and one that must stay. Test only in a disposable folder.
+
+**[Contribution guide](CONTRIBUTING.md)** · [Fork the repository](https://github.com/ygorxwzs-ui/bloodcleaner/fork) · **[Open a pull request](https://github.com/ygorxwzs-ui/bloodcleaner/compare)** · [Review open PRs](https://github.com/ygorxwzs-ui/bloodcleaner/pulls)
 
 ---
 
