@@ -1,4 +1,4 @@
-![BloodCleaner: BLOOD CLEANER in red and white Anton on near-black, with a glossy red blood drop holding residue names — .tmp, .bak, .swp, __pycache__, .gradle, ~$draft.docx — and the command bloodcleaner run --purge 10](assets/cover.png)
+![BloodCleaner: Clean up agent logs and build caches. Scattered pixels form a red drop.](assets/cover.png)
 
 # bloodcleaner
 
@@ -200,8 +200,6 @@ bloodcleaner\
 ```
 
 Dependencies flow one way: `main.blood` and `mcp.blood` call `engine.blood`, which calls `rules.blood`. `rules.blood` is pure functions over names, so its tests need no filesystem.
-
-The cover follows Blood's own visual identity — condensed red wordmark on near-black, one glossy drop — and makes the drop hold what the tool drains: `.tmp`, `.bak`, `.swp`, `__pycache__`, `.gradle`, `.next`, `~$draft.docx` settle inside it like sediment.
 
 To check the package locally (both commands are headless):
 
