@@ -37,26 +37,26 @@
 <path d="M1450 490 Q1479 660 1335 742 Q1460 652 1450 490" fill="#ffb7a9" filter="url(#b2)"/>
 <use href="#drop" fill="none" stroke="url(#shine)" stroke-width="6"/>
 </g>
-<g fill="#ff3047"><rect x="814" y="426" width="19" height="19" opacity="0.43"/>
+<g fill="#ff3047">
 <rect x="968" y="448" width="8" height="8" opacity="0.69"/>
-<rect x="836" y="382" width="13" height="13" opacity="0.42"/>
+
 <rect x="990" y="360" width="20" height="20" opacity="0.42"/>
 <rect x="968" y="536" width="8" height="8" opacity="0.82"/>
 <rect x="946" y="470" width="19" height="19" opacity="0.46"/>
 <rect x="990" y="492" width="19" height="19" opacity="0.33"/>
-<rect x="836" y="624" width="19" height="19" opacity="0.70"/>
+
 <rect x="990" y="382" width="8" height="8" opacity="0.98"/>
-<rect x="836" y="624" width="19" height="19" opacity="0.87"/>
+
 <rect x="946" y="602" width="8" height="8" opacity="0.28"/>
 <rect x="968" y="514" width="8" height="8" opacity="0.89"/>
 <rect x="924" y="426" width="20" height="20" opacity="0.73"/>
-<rect x="858" y="602" width="19" height="19" opacity="0.41"/>
+
 <rect x="946" y="536" width="8" height="8" opacity="0.71"/>
 <rect x="924" y="470" width="13" height="13" opacity="0.37"/>
-<rect x="902" y="624" width="13" height="13" opacity="0.76"/>
+
 <rect x="924" y="382" width="8" height="8" opacity="0.85"/>
-<rect x="902" y="624" width="13" height="13" opacity="0.93"/>
-<rect x="858" y="580" width="20" height="20" opacity="0.55"/>
+
+
 <rect x="880" y="668" width="13" height="13" opacity="0.43"/>
 <rect x="1012" y="646" width="20" height="20" opacity="0.52"/>
 <rect x="946" y="448" width="8" height="8" opacity="0.82"/>
@@ -64,14 +64,14 @@
 <rect x="968" y="646" width="20" height="20" opacity="0.54"/>
 <rect x="968" y="668" width="8" height="8" opacity="0.76"/>
 <rect x="968" y="426" width="19" height="19" opacity="0.83"/>
-<rect x="836" y="580" width="20" height="20" opacity="0.37"/>
+
 <rect x="1056" y="360" width="19" height="19" opacity="0.98"/>
 <rect x="924" y="470" width="8" height="8" opacity="0.90"/>
 <rect x="968" y="558" width="13" height="13" opacity="0.36"/>
 <rect x="924" y="470" width="8" height="8" opacity="0.70"/>
 <rect x="836" y="690" width="19" height="19" opacity="0.91"/>
-<rect x="880" y="558" width="13" height="13" opacity="0.91"/>
-<rect x="858" y="404" width="20" height="20" opacity="0.86"/>
+
+
 <rect x="968" y="448" width="13" height="13" opacity="0.45"/>
 <rect x="1012" y="646" width="13" height="13" opacity="0.78"/>
 <rect x="1034" y="624" width="19" height="19" opacity="0.58"/>
@@ -89,15 +89,15 @@
 <rect x="968" y="690" width="20" height="20" opacity="0.93"/>
 <rect x="902" y="470" width="20" height="20" opacity="0.45"/>
 <rect x="924" y="668" width="20" height="20" opacity="0.37"/>
-<rect x="858" y="558" width="8" height="8" opacity="0.68"/>
-<rect x="814" y="580" width="20" height="20" opacity="0.63"/>
+
+
 <rect x="924" y="712" width="8" height="8" opacity="0.89"/>
 <rect x="968" y="404" width="13" height="13" opacity="0.55"/>
 <rect x="924" y="514" width="8" height="8" opacity="0.71"/>
 <rect x="968" y="646" width="19" height="19" opacity="0.95"/>
 <rect x="946" y="492" width="19" height="19" opacity="0.43"/>
-<rect x="858" y="624" width="19" height="19" opacity="0.59"/>
-<rect x="814" y="404" width="8" height="8" opacity="0.30"/>
+
+
 <rect x="924" y="492" width="13" height="13" opacity="0.95"/>
 <rect x="1012" y="404" width="19" height="19" opacity="0.46"/>
 <rect x="1012" y="668" width="19" height="19" opacity="0.71"/>
@@ -107,7 +107,7 @@
 <rect x="946" y="492" width="13" height="13" opacity="0.77"/>
 <rect x="924" y="536" width="19" height="19" opacity="0.93"/>
 <rect x="880" y="382" width="20" height="20" opacity="0.87"/>
-<rect x="814" y="382" width="13" height="13" opacity="0.73"/>
+
 <rect x="858" y="536" width="20" height="20" opacity="0.66"/>
 <rect x="968" y="646" width="8" height="8" opacity="0.31"/>
 <rect x="946" y="448" width="19" height="19" opacity="0.69"/>
@@ -130,11 +130,11 @@
 <rect x="924" y="558" width="20" height="20" opacity="0.49"/>
 <rect x="924" y="558" width="13" height="13" opacity="0.57"/>
 <rect x="968" y="624" width="13" height="13" opacity="0.71"/>
-<rect x="902" y="558" width="8" height="8" opacity="0.48"/>
+
 <rect x="902" y="492" width="19" height="19" opacity="0.60"/>
 <rect x="990" y="668" width="20" height="20" opacity="0.85"/>
 <rect x="946" y="470" width="19" height="19" opacity="0.64"/>
-<rect x="836" y="580" width="13" height="13" opacity="0.75"/>
+
 <rect x="968" y="514" width="13" height="13" opacity="0.27"/>
 <rect x="1012" y="514" width="8" height="8" opacity="0.59"/>
 <rect x="946" y="492" width="20" height="20" opacity="0.62"/>
@@ -152,7 +152,7 @@
 <rect x="946" y="404" width="19" height="19" opacity="0.66"/>
 <rect x="836" y="646" width="20" height="20" opacity="0.54"/>
 <rect x="1034" y="360" width="20" height="20" opacity="0.61"/>
-<rect x="902" y="602" width="20" height="20" opacity="0.89"/>
+
 <rect x="946" y="646" width="13" height="13" opacity="0.62"/>
 <rect x="902" y="536" width="8" height="8" opacity="0.54"/>
 <rect x="968" y="624" width="20" height="20" opacity="0.94"/>
@@ -161,14 +161,113 @@
 <rect x="902" y="536" width="13" height="13" opacity="0.59"/>
 <rect x="968" y="580" width="20" height="20" opacity="0.46"/>
 <rect x="902" y="646" width="8" height="8" opacity="0.60"/>
-<rect x="880" y="602" width="8" height="8" opacity="0.84"/>
+
 <rect x="1012" y="382" width="13" height="13" opacity="0.40"/>
 <rect x="1012" y="360" width="13" height="13" opacity="0.34"/>
 <rect x="946" y="426" width="13" height="13" opacity="0.60"/>
 <rect x="968" y="536" width="13" height="13" opacity="0.70"/>
 </g>
-<g font-family="Anton">
-<text x="95" y="382" font-size="280" fill="#ff3047">BLOOD</text>
+<metadata>https://github.com/lucide-icons/lucide (file-text, folder-closed)<![CDATA[ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+]]></metadata><g transform="translate(796 390) rotate(-14 36 36) scale(3)" fill="#0c0a0e" stroke="#ff5967" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="M10 9H8" />
+  <path d="M16 13H8" />
+  <path d="M16 17H8" />
+</g><g transform="translate(821 564) rotate(10 36 36) scale(3)" fill="#0c0a0e" stroke="#ff5967" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+  <path d="M2 10h20" />
+</g>
+<g transform="translate(0 -29)" aria-label="BLOOD">
+ <defs><linearGradient id="paint" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff4552"/><stop offset="0.23" stop-color="#ff293b"/><stop offset="0.64" stop-color="#f01028"/><stop offset="0.87" stop-color="#bf001a"/><stop offset="1" stop-color="#ff2b37"/></linearGradient>
+ <path id="type" fill-rule="evenodd" d="M105.7 305V150q0 -9 9 -9H170.9
+ C207 141 221 154 221 196V207Q221 242 197 248
+ C219 254 224 275 224 305C224 341 220 354 206 365
+ C190 377 195 380 187 380 C180 380 180 373 172 373
+ C146 373 164 418 149 418 C134 418 154 372 130 372
+ C122 372 122 388 114 388 C103 388 105.7 368 105.7 347Z
+M239.6 305V150q0 -9 9 -9H279q9 0 9 9V331Q288 341 298 341H330Q337.3 341 337.3 348V354C337.3 372 333 379 320 379 C307 379 303 370 294 370
+ C277 370 288 403 276 403 C265 403 275 379 257 378
+ C242 377 239.6 370 239.6 355Z
+M349 305V202Q349 139 408.4 139Q467.7 139 467.7 202V305C467.7 355 453 377 424 378
+ C409 379 414 392 405 392 C395 392 401 378 389 375
+ C355 367 349 348 349 316Z
+M485.2 305V202Q485.2 139 544.6 139Q604 139 604 202V305C604 349 598 367 575 375 C551 383 574 420 557 420
+ C540 420 561 377 537 377 C524 377 530 397 521 397
+ C513 397 518 378 508 371 C490 358 485.2 345 485.2 316Z
+M623.3 305V150q0 -9 9 -9H689Q742 141 742 198V305C742 355 732 366 706 375 C691 380 693 387 684 387
+ C674 387 677 373 666 373 C646 373 659 410 646 410
+ C633 410 645 382 630 375 Q623.3 372 623.3 353Z
+M153 187Q153 178.6 159 178.6H163Q173 178.6 173 191V213Q173 232 163 232H159Q153 232 153 225Z
+ M153 277Q153 270 159 270H162Q176 270 176 292V322Q176 340 160 340Q153 340 153 333Z
+ M397 319V202Q397 183.5 409 183.5Q420 183.5 420 202V319Q420 340 408.5 340Q397 340 397 319Z
+ M533 319V202Q533 183.5 545 183.5Q556 183.5 556 202V319Q556 340 544.5 340Q533 340 533 319Z
+ M672 192Q672 183.5 679 183.5Q693.5 183.5 693.5 201V326Q693.5 339.5 679 339.5Q672 339.5 672 332Z"/>
+ </defs>
+ <defs>
+ <filter id="rounding" color-interpolation-filters="sRGB" x="-10%" y="-12%" width="120%" height="124%">
+  <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="inner"/>
+  <feComposite in="SourceAlpha" in2="inner" operator="out" result="edge"/>
+  <feFlood flood-color="#650010" flood-opacity=".9" result="dark"/>
+  <feComposite in="dark" in2="edge" operator="in" result="shade"/>
+  <feComposite in="shade" in2="SourceGraphic" operator="over" result="ink"/>
+  <feSpecularLighting in="inner" surfaceScale="8.399999999999999" specularConstant="1.15" specularExponent="26" lighting-color="#ffb59f" result="shine">
+   <feDistantLight azimuth="226" elevation="5"/>
+  </feSpecularLighting>
+  <feComposite in="shine" in2="SourceAlpha" operator="in" result="rim"/>
+  <feComposite in="rim" in2="ink" operator="arithmetic" k2="0.82" k3="1"/>
+ </filter>
+ </defs>
+ <use href="#type" fill="url(#paint)" filter="url(#rounding)"/><g fill="#ffe3d5" opacity=".86">
+  <path d="M109 237V166Q109 146 117 146L147 146Q114 148 114 160Z
+  M352 226C349 167 362 141 404 143Q355 149 352 226Z
+  M489 224C485 165 499 142 539 143Q494 148 489 224Z
+  M627 203V161 Q627 144 636 145H661Q633 147 632 157Z"/>
+  <path d="M145 412C142 398 149 389 143 381Q147 386 147 394Z M553 414C550 400 558 394 552 385Q556 389 555 399Z"/>
+  </g><ellipse cx="146.3" cy="412.7" rx="1.1" ry="2.1" fill="#ffd9c7" opacity=".8"/><ellipse cx="273.3" cy="397.7" rx="1.1" ry="2.1" fill="#ffd9c7" opacity=".8"/><ellipse cx="554.3" cy="414.7" rx="1.1" ry="2.1" fill="#ffd9c7" opacity=".8"/><ellipse cx="643.3" cy="404.7" rx="1.1" ry="2.1" fill="#ffd9c7" opacity=".8"/><ellipse cx="518.3" cy="391.7" rx="1.1" ry="2.1" fill="#ffd9c7" opacity=".8"/><ellipse cx="402.3" cy="386.7" rx="1.1" ry="2.1" fill="#ffd9c7" opacity=".8"/><ellipse cx="111.3" cy="382.7" rx="1.1" ry="2.1" fill="#ffd9c7" opacity=".8"/><ellipse cx="681.3" cy="381.7" rx="1.1" ry="2.1" fill="#ffd9c7" opacity=".8"/>
+ </g><g font-family="Anton">
 <text x="95" y="584" font-size="208" fill="#f8f5ee">CLEANER</text>
 </g>
 <g x="105" fill="#e6e3df" font-family="IBM Plex Mono" font-size="39">
