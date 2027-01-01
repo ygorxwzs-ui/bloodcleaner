@@ -1,4 +1,4 @@
-![BloodCleaner: Clean up agent logs and build caches. Scattered pixels form a red drop.](assets/cover.png)
+![BloodCleaner: Clear agent logs and caches from your home directory. Scattered pixels form a red drop.](assets/cover.png)
 
 # bloodcleaner
 
