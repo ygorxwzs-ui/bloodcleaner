@@ -1,0 +1,122 @@
+namespace bloodcleaner.rules
+
+// Deterministic residue classification: no model, no tokens, same answer every run.
+
+@derive(Copy, std.Eq, std.Show)
+pub enum Category { Temp, Cache, Agent }
+
+pub fn Category.label(c: Category) -> str {
+    match c {
+        .Temp => "temp",
+        .Cache => "cache",
+        .Agent => "agent",
+    }
+}
+
+fn any_prefix(lower: str, prefixes: [str]) -> bool {
+    for p in prefixes {
+        if lower.starts_with(p) { return true }
+    }
+    false
+}
+
+fn any_suffix(lower: str, suffixes: [str]) -> bool {
+    for s in suffixes {
+        if lower.ends_with(s) { return true }
+    }
+    false
+}
+
+fn any_exact(lower: str, names: [str]) -> bool {
+    for n in names {
+        if lower == n { return true }
+    }
+    false
+}
+
+// Category 1: temporary files recognized by name.
+pub fn is_temp_name(name: str) -> bool {
+    let l = std.text.ascii_lower_str(name)
+    if any_prefix(l, ["~$", ".~"]) { return true }
+    if any_suffix(l, [".tmp", ".temp", ".bak", ".orig", ".swp", ".swo", ".part", ".crdownload", "~"]) { return true }
+    if any_exact(l, [".ds_store", "thumbs.db"]) { return true }
+    if l.contains("-copy.") || l.contains(" - copy.") || l.contains("_copy.") || l.contains("(copy).") { return true }
+    false
+}
+
+// Category 2a: cache/build directories safe to collect anywhere.
+pub fn is_cache_dir(name: str) -> bool {
+    let l = std.text.ascii_lower_str(name)
+    any_exact(l, [
+        "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".nox",
+        ".next", ".nuxt", ".turbo", ".parcel-cache", ".vite", ".svelte-kit", ".angular",
+        ".gradle", ".eggs", ".hypothesis", ".output",
+    ])
+}
+
+// Category 2b: build output directories collected only beside a project manifest (or in a git repo).
+pub fn is_build_dir(name: str) -> bool {
+    let l = std.text.ascii_lower_str(name)
+    any_exact(l, ["dist", "build", "target", "out", "coverage"])
+}
+
+// Category 2c: compiled cache files.
+pub fn is_cache_file(name: str) -> bool {
+    let l = std.text.ascii_lower_str(name)
+    any_suffix(l, [".pyc", ".pyo", ".tsbuildinfo"])
+}
+
+// Project manifests that make a sibling build/ directory a project artifact.
+pub fn is_manifest(name: str) -> bool {
+    let l = std.text.ascii_lower_str(name)
+    any_exact(l, [
+        "package.json", "package-lock.json", "cargo.toml", "pyproject.toml", "setup.py", "setup.cfg",
+        "requirements.txt", "go.mod", "makefile", "cmakelists.txt", "pom.xml", "build.gradle",
+        "build.gradle.kts", "tsconfig.json", "uv.lock", "poetry.lock", "deno.json", "composer.json",
+        "gemfile", "mix.exs", "build.zig", "meson.build", "justfile",
+    ])
+}
+
+pub fn has_manifest(entries: [std.sys.DirEntry]) -> bool {
+    for e in entries {
+        if is_manifest(e.name) { return true }
+    }
+    false
+}
+
+// Category 3: scratch artifacts left behind by AI coding agents.
+pub fn is_agent_dir(name: str) -> bool {
+    let l = std.text.ascii_lower_str(name)
+    l == ".playwright-mcp" || l.starts_with(".aider.tags.cache.")
+}
+
+pub fn is_agent_file(name: str) -> bool {
+    let l = std.text.ascii_lower_str(name)
+    if any_exact(l, [
+        "aider.chat.history.md", "aider.input.history", "aider.llm.history",
+        ".aider.chat.history.md", ".aider.input.history", ".aider.llm.history",
+        "claude-debug.log", "gemini-debug.log", "codex-debug.log", "mcp-debug.log",
+        "claude-code-debug.log", "copilot-debug.log",
+    ]) { return true }
+    any_prefix(l, ["claude-debug-", "mcp-debug-"])
+}
+
+// Directories the scanner never enters (system/OS-managed trees).
+pub fn is_skip_dir(name: str) -> bool {
+    let l = std.text.ascii_lower_str(name)
+    // Cloud-synced user data (removing inside it propagates deletes to every device).
+    if l.starts_with("onedrive") { return true }
+    any_exact(l, [
+        "appdata", "application data", "local settings", "recent", "sendto", "templates",
+        "cookies", "nethood", "printhood", "start menu", "my documents",
+        "intelgraphicsprofiles", "all users", "default user", "$$recycle.bin",
+        "system volume information",
+        // Secrets, app config and tool state: never scanned.
+        ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".config", ".cache",
+        ".local", ".vscode", ".cursor", ".git", ".bloodcleaner",
+        // Installed dependencies and agent/tool state: not residue, and breaks tools if moved.
+        "node_modules", ".codex", ".claude", ".gemini", ".agents", ".aider", ".9remote",
+        // Runtime installs and game saves: user data, not residue.
+        "vencord", "saved games",
+    ])
+}

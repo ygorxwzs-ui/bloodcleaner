@@ -1,0 +1,67 @@
+namespace bloodcleaner.rules
+
+test "temp names" {
+    assert is_temp_name("draft.tmp")
+    assert is_temp_name("report.bak")
+    assert is_temp_name("Report - Copy.docx")
+    assert is_temp_name("file-copy.txt")
+    assert is_temp_name("scratch~")
+    assert is_temp_name(".DS_Store")
+    assert is_temp_name("Thumbs.db")
+    assert !is_temp_name("readme.md")
+    assert !is_temp_name("backup_plan.md")
+    // Real source/data names that must never be treated as residue.
+    assert !is_temp_name("temp_dir.py")
+    assert !is_temp_name("tmp_notes.md")
+    assert !is_temp_name("Untitled.figcraft")
+    assert !is_temp_name("untitled1.txt")
+}
+
+test "cache dirs and build dirs" {
+    assert is_cache_dir("__pycache__")
+    assert is_cache_dir(".pytest_cache")
+    assert !is_cache_dir("node_modules")
+    assert !is_cache_dir("src")
+    assert is_build_dir("dist")
+    assert is_build_dir("target")
+    assert !is_build_dir("builds")
+    assert is_cache_file("module.pyc")
+    assert is_cache_file("app.tsbuildinfo")
+    assert !is_cache_file("app.py")
+}
+
+test "manifests" {
+    assert is_manifest("package.json")
+    assert is_manifest("Cargo.toml")
+    assert is_manifest("pyproject.toml")
+    assert !is_manifest("readme.md")
+}
+
+test "agent artifacts" {
+    assert is_agent_dir(".playwright-mcp")
+    assert is_agent_dir(".aider.tags.cache.v4")
+    assert is_agent_file("aider.chat.history.md")
+    assert is_agent_file("claude-debug.log")
+    assert is_agent_file("mcp-debug-123.txt")
+    assert !is_agent_file("CLAUDE.md")
+    assert !is_agent_file("AGENTS.md")
+    assert !is_agent_dir(".git")
+}
+
+test "skip dirs" {
+    assert is_skip_dir("AppData")
+    assert is_skip_dir("$$Recycle.Bin")
+    assert is_skip_dir(".ssh")
+    assert is_skip_dir(".git")
+    assert is_skip_dir(".codex")
+    assert is_skip_dir(".9remote")
+    assert is_skip_dir("node_modules")
+    assert is_skip_dir("OneDrive")
+    assert is_skip_dir("OneDrive - Personal")
+    assert is_skip_dir("Vencord")
+    assert is_skip_dir("Saved Games")
+    assert !is_skip_dir("Documents")
+    assert Category.label(.Temp) == "temp"
+    assert Category.label(.Cache) == "cache"
+    assert Category.label(.Agent) == "agent"
+}

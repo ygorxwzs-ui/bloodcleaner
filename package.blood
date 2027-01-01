@@ -1,0 +1,9 @@
+Package {
+    name: "bloodcleaner"
+    version: "0.1.0"
+    entry: "bloodcleaner.main"
+    deps: [
+        Dep { name: "mcp", source: .Blood }
+        Dep { name: "mcp.stdio", source: .Blood, caps: [.Stdio] }
+    ]
+}

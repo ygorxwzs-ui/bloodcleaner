@@ -1,0 +1,472 @@
+namespace bloodcleaner.engine
+
+// Scan the user home with deterministic rules, move residue into a central store,
+// and permanently delete the N oldest stored items per run. No TTL, no tokens.
+
+pub const DEFAULT_PURGE: u64 = 10
+const STORE_DIR_NAME: str = ".bloodcleaner"
+const MAX_VISITS: u64 = 60000
+const MAX_DEPTH: u64 = 16
+
+pub struct Config {
+    pub home: str,
+    pub store_root: str,
+}
+
+pub fn Config.for_home(home: str) -> Config {
+    Config { home: home.clone(), store_root: std.path.join(home, STORE_DIR_NAME) }
+}
+
+pub struct Found {
+    pub path: str,
+    pub rel: str,
+    pub name: str,
+    pub project: str,
+    pub category: bloodcleaner.rules.Category,
+    pub bytes: u64,
+    pub dir: bool,
+}
+
+pub struct ScanState {
+    pub home: str,
+    pub store_root: str,
+    pub items: Vec<Found>,
+    pub skipped_tracked: u64,
+    pub visited: u64,
+    pub truncated: bool,
+    pub whitelist: Vec<str>,
+}
+
+pub fn home_dir() -> Option<str> needs { std.sys.Env } {
+    let a = std.sys.Env.var_non_empty("BLOODCLEANER_HOME")
+    if a.is_some() { return a }
+    let b = std.sys.Env.var_non_empty("USERPROFILE")
+    if b.is_some() { return b }
+    std.sys.Env.var_non_empty("HOME")
+}
+
+// ---------- whitelist ----------
+
+fn strip_trailing_sep(s: str) -> str {
+    let out = s.clone()
+    for _ in 0..4 {
+        if out.ends_with("\\") || out.ends_with("/") {
+            let n = out.len()
+            let next = out[0..n - 1].clone()
+            out = next
+        }
+    }
+    out
+}
+
+fn load_whitelist(store_root: str) -> Vec<str> needs { std.sys.Fs } {
+    let out = Vec.new<str>()
+    let path = std.path.join(store_root, "whitelist.txt")
+    let got: Option<str> = try std.sys.Fs.read_text(path)
+    if got is .Some(text) {
+        for raw in text.lines() {
+            let s = std.text.trim(raw)
+            if !s.is_empty() && !s.starts_with("#") {
+                out.push(strip_trailing_sep(s))
+            }
+        }
+    }
+    out
+}
+
+fn norm_path(p: str) -> str {
+    std.text.replace(std.text.ascii_lower_str(p), "/", "\\")
+}
+
+fn is_whitelisted(wl: Vec<str>, rel: str, project: str, path: str) -> bool {
+    let np = norm_path(path)
+    let nr = norm_path(rel)
+    let pr = norm_path(project)
+    for raw in wl {
+        let line = norm_path(raw)
+        if line == pr || line == nr || line == np { return true }
+        let lp = std.text.concat(line, "\\")
+        if np.starts_with(lp) || nr.starts_with(lp) { return true }
+    }
+    false
+}
+
+// ---------- rules ----------
+
+fn is_dir_kind(k: std.sys.FileKind) -> bool {
+    match k {
+        .Dir => true,
+        _ => false,
+    }
+}
+
+fn is_file_kind(k: std.sys.FileKind) -> bool {
+    match k {
+        .File => true,
+        _ => false,
+    }
+}
+
+fn classify(name: str, kind: std.sys.FileKind, parent_has_manifest: bool) -> Option<bloodcleaner.rules.Category> {
+    match kind {
+        .File => {
+            if bloodcleaner.rules.is_temp_name(name) { return .Some(.Temp) }
+            if bloodcleaner.rules.is_cache_file(name) { return .Some(.Cache) }
+            if bloodcleaner.rules.is_agent_file(name) { return .Some(.Agent) }
+            .None
+        }
+        .Dir => {
+            if bloodcleaner.rules.is_cache_dir(name) { return .Some(.Cache) }
+            if bloodcleaner.rules.is_agent_dir(name) { return .Some(.Agent) }
+            if bloodcleaner.rules.is_build_dir(name) && parent_has_manifest { return .Some(.Cache) }
+            .None
+        }
+        _ => .None,
+    }
+}
+
+fn has_git_entry(entries: [std.sys.DirEntry]) -> bool {
+    for e in entries {
+        if e.name == ".git" { return true }
+    }
+    false
+}
+
+fn slash(p: str) -> str {
+    std.text.replace(p, "\\", "/")
+}
+
+// True when the path is tracked by git. Any git failure counts as tracked (protected).
+fn git_tracked(repo_root: str, rel_in_repo: str) -> bool needs { std.sys.Process } {
+    let cmd = std.sys.command("git")
+    std.sys.arg(mut cmd, "-C")
+    std.sys.arg(mut cmd, repo_root)
+    std.sys.arg(mut cmd, "ls-files")
+    std.sys.arg(mut cmd, "--")
+    std.sys.arg(mut cmd, rel_in_repo)
+    let ran: Option<std.sys.Output> = try std.sys.Process.run(cmd)
+    match ran {
+        .Some(o) => !std.text.trim(o.stdout).is_empty(),
+        .None => true,
+    }
+}
+
+fn stat_len(path: str) -> u64 needs { std.sys.Fs } {
+    let s: Option<std.sys.Stat> = try std.sys.Fs.stat(path)
+    match s {
+        .Some(v) => v.len,
+        .None => 0,
+    }
+}
+
+// ---------- scan ----------
+
+fn walk(mut st: ScanState, dir: str, rel: str, project: str, repo_root: str, repo_rel: str, depth: u64) needs { std.sys.Fs, std.sys.Process } {
+    if depth > MAX_DEPTH || st.truncated { return }
+    let got: Option<Vec<std.sys.DirEntry>> = try std.sys.Fs.list(dir)
+    let entries = match got {
+        .Some(v) => v,
+        .None => return,
+    }
+    let has_git = has_git_entry(entries)
+    let root_here = if repo_root.is_empty() && has_git { dir.clone() } else { repo_root.clone() }
+    let rel_here = if repo_root.is_empty() && has_git { "" } else { repo_rel.clone() }
+    let manifest = bloodcleaner.rules.has_manifest(entries)
+    for e in entries {
+        if st.truncated { return }
+        let name = e.name
+        if name != ".git" && !e.hidden && !bloodcleaner.rules.is_skip_dir(name) {
+            let child = std.path.join(dir, name)
+            if child != st.store_root {
+                st.visited += 1
+                if st.visited > MAX_VISITS {
+                    st.truncated = true
+                    return
+                }
+                let kind_dir = is_dir_kind(e.kind)
+                let kind_file = is_file_kind(e.kind)
+                let child_rel = if rel.is_empty() { name.clone() } else { std.path.join(rel, name) }
+                let child_repo_rel = if root_here.is_empty() {
+                    ""
+                } else if rel_here.is_empty() {
+                    name.clone()
+                } else {
+                    std.path.join(rel_here, name)
+                }
+                let category = classify(name, e.kind, manifest)
+                if category is .Some(cat) {
+                    let tracked = if root_here.is_empty() {
+                        false
+                    } else {
+                        git_tracked(root_here, slash(child_repo_rel))
+                    }
+                    let cand_project = if project.is_empty() { "home" } else { project.clone() }
+                    if tracked {
+                        st.skipped_tracked += 1
+                    } else if !is_whitelisted(st.whitelist, child_rel, cand_project, child) {
+                        let bytes = if kind_file { stat_len(child) } else { 0 }
+                        st.items.push(Found {
+                            path: child.clone(),
+                            rel: child_rel.clone(),
+                            name: name.clone(),
+                            project: cand_project,
+                            category: cat,
+                            bytes: bytes,
+                            dir: kind_dir,
+                        })
+                    }
+                } else if kind_dir {
+                    let next_project = if rel.is_empty() { name.clone() } else { project.clone() }
+                    walk(mut st, child, child_rel, next_project, root_here, child_repo_rel, depth + 1)
+                }
+            }
+        }
+    }
+}
+
+pub fn scan(cfg: Config) -> ScanState needs { std.sys.Fs, std.sys.Process } {
+    let st = ScanState {
+        home: cfg.home.clone(),
+        store_root: cfg.store_root.clone(),
+        items: Vec.new<Found>(),
+        skipped_tracked: 0,
+        visited: 0,
+        truncated: false,
+        whitelist: load_whitelist(cfg.store_root),
+    }
+    walk(mut st, cfg.home, "", "", "", "", 0)
+    st
+}
+
+// ---------- store ----------
+
+fn pad4(n: u64) -> str {
+    if n < 10 {
+        "000${n}"
+    } else if n < 100 {
+        "00${n}"
+    } else if n < 1000 {
+        "0${n}"
+    } else {
+        "${n}"
+    }
+}
+
+fn sanitize(name: str) -> str {
+    let a = std.text.replace(name, "/", "_")
+    let b = std.text.replace(a, "\\", "_")
+    std.text.replace(b, ":", "_")
+}
+
+fn sorted_names(dir: str) -> Vec<str> needs { std.sys.Fs } {
+    let out = Vec.new<str>()
+    let got: Option<Vec<std.sys.DirEntry>> = try std.sys.Fs.list(dir)
+    match got {
+        .Some(v) => {
+            for e in v {
+                if is_dir_kind(e.kind) {
+                    out.push(e.name.clone())
+                }
+            }
+        }
+        .None => (),
+    }
+    out.sort()
+    out
+}
+
+fn free_seq(proj_dir: str) -> u64 needs { std.sys.Fs } {
+    let got: Option<Vec<std.sys.DirEntry>> = try std.sys.Fs.list(proj_dir)
+    let count = match got {
+        .Some(v) => v.len(),
+        .None => 0,
+    }
+    let base = count + 1
+    for k in 0..1000 {
+        let n = base + k
+        let p = std.path.join(proj_dir, pad4(n))
+        let ex: Option<bool> = try std.sys.Fs.exists(p)
+        let exists = ex ?? true
+        if !exists { return n }
+    }
+    base + 1000
+}
+
+fn append_log(store_root: str, line: str) needs { std.sys.Fs } {
+    let path = std.path.join(store_root, "audit.log")
+    let old: Option<str> = try std.sys.Fs.read_text(path)
+    let base = match old {
+        .Some(t) => t,
+        .None => "",
+    }
+    let r = try std.sys.write_text(path, "${base}${line}\n")
+    let _ = r.is_ok()
+}
+
+fn collect_one(store_root: str, date: str, ts: str, f: Found) -> bool needs { std.sys.Fs } {
+    let store_dir = std.path.join(store_root, "store")
+    let date_dir = std.path.join(store_dir, date)
+    let proj_dir = std.path.join(date_dir, sanitize(f.project))
+    let made: Result<(), std.sys.IoError> = try std.sys.Fs.make_dir_all(proj_dir)
+    if made.is_err() { return false }
+    let seq = free_seq(proj_dir)
+    let container = std.path.join(proj_dir, pad4(seq))
+    let payload = std.path.join(container, "payload")
+    let made2: Result<(), std.sys.IoError> = try std.sys.Fs.make_dir_all(payload)
+    if made2.is_err() { return false }
+    let meta = "path=${f.path}\nrel=${f.rel}\nproject=${f.project}\ncategory=${f.category.label()}\nbytes=${f.bytes}\ncollected_at=${ts}\n"
+    let meta_path = std.path.join(container, "meta.txt")
+    let wrote: Result<(), std.sys.IoError> = try std.sys.write_text(meta_path, meta)
+    if wrote.is_err() {
+        let _ = try std.sys.Fs.remove_tree(container)
+        return false
+    }
+    let dest = std.path.join(payload, f.name)
+    let moved: Result<(), std.sys.IoError> = try std.sys.Fs.rename(f.path, dest)
+    if moved.is_ok() { return true }
+    let _ = try std.sys.Fs.remove_tree(container)
+    false
+}
+
+fn meta_value(text: str, key: str) -> str {
+    let prefix = std.text.concat(key, "=")
+    for line in text.lines() {
+        if line.starts_with(prefix) {
+            return line[prefix.len()..].clone()
+        }
+    }
+    ""
+}
+
+fn parse_u64_opt(s: str) -> u64 {
+    let v: Option<u64> = try std.text.parse_u64(s)
+    v ?? 0
+}
+
+fn read_meta(cdir: str) -> Option<str> needs { std.sys.Fs } {
+    let p = std.path.join(cdir, "meta.txt")
+    let got: Option<str> = try std.sys.Fs.read_text(p)
+    got
+}
+
+pub fn purge(cfg: Config, limit: u64, now: std.time.Timestamp) -> u64 needs { std.sys.Fs } {
+    if limit == 0 { return 0 }
+    let ts_text = std.time.format_rfc3339(now)
+    let store_dir = std.path.join(cfg.store_root, "store")
+    let dates = sorted_names(store_dir)
+    let purged: u64 = 0
+    for d in dates {
+        if purged >= limit { break }
+        let date_dir = std.path.join(store_dir, d)
+        let projects = sorted_names(date_dir)
+        for p in projects {
+            if purged >= limit { break }
+            let proj_dir = std.path.join(date_dir, p)
+            let containers = sorted_names(proj_dir)
+            for c in containers {
+                if purged >= limit { break }
+                let cdir = std.path.join(proj_dir, c)
+                let meta = read_meta(cdir)
+                let orig = ""
+                let size = 0
+                if meta is .Some(t) {
+                    orig = meta_value(t, "path")
+                    size = parse_u64_opt(meta_value(t, "bytes"))
+                }
+                let r: Result<(), std.sys.IoError> = try std.sys.Fs.remove_tree(cdir)
+                if r.is_ok() {
+                    purged += 1
+                    append_log(cfg.store_root, "${ts_text}\tpurge\t${p}\t${orig}\t${size}")
+                }
+            }
+        }
+    }
+    purged
+}
+
+pub struct StoreStatus {
+    pub store: str,
+    pub items: u64,
+    pub bytes: u64,
+    pub dates: u64,
+    pub oldest: str,
+}
+
+pub fn status(cfg: Config) -> StoreStatus needs { std.sys.Fs } {
+    let store_dir = std.path.join(cfg.store_root, "store")
+    let dates = sorted_names(store_dir)
+    let items: u64 = 0
+    let bytes: u64 = 0
+    let oldest = ""
+    let n_dates: u64 = 0
+    for d in dates {
+        let date_dir = std.path.join(store_dir, d)
+        let projects = sorted_names(date_dir)
+        let before = items
+        for p in projects {
+            let proj_dir = std.path.join(date_dir, p)
+            let containers = sorted_names(proj_dir)
+            for c in containers {
+                let cdir = std.path.join(proj_dir, c)
+                items += 1
+                let meta = read_meta(cdir)
+                if meta is .Some(t) {
+                    bytes += parse_u64_opt(meta_value(t, "bytes"))
+                }
+            }
+        }
+        if items > before {
+            n_dates += 1
+            if oldest.is_empty() { oldest = d.clone() }
+        }
+    }
+    StoreStatus { store: cfg.store_root.clone(), items: items, bytes: bytes, dates: n_dates, oldest: oldest }
+}
+
+// ---------- run ----------
+
+pub struct RunReport {
+    pub home: str,
+    pub store: str,
+    pub date: str,
+    pub candidates: u64,
+    pub collected: u64,
+    pub failed: u64,
+    pub purged: u64,
+    pub purge_limit: u64,
+    pub skipped_tracked: u64,
+    pub visited: u64,
+    pub truncated: bool,
+}
+
+pub fn run(cfg: Config, purge_limit: u64, now: std.time.Timestamp) -> RunReport needs { std.sys.Fs, std.sys.Process } {
+    let st = scan(cfg)
+    let date = std.time.format_date(std.time.utc(now).date)
+    let ts_text = std.time.format_rfc3339(now)
+    let candidates = st.items.len()
+    let collected: u64 = 0
+    let failed: u64 = 0
+    for f in move st.items {
+        if collect_one(cfg.store_root, date, ts_text, f) {
+            collected += 1
+            append_log(cfg.store_root, "${ts_text}\tcollect\t${f.category.label()}\t${f.project}\t${f.path}\t${f.bytes}")
+        } else {
+            failed += 1
+            append_log(cfg.store_root, "${ts_text}\tcollect_failed\t${f.category.label()}\t${f.project}\t${f.path}\t${f.bytes}")
+        }
+    }
+    let purged = purge(cfg, purge_limit, now)
+    RunReport {
+        home: cfg.home.clone(),
+        store: cfg.store_root.clone(),
+        date: date,
+        candidates: candidates,
+        collected: collected,
+        failed: failed,
+        purged: purged,
+        purge_limit: purge_limit,
+        skipped_tracked: st.skipped_tracked,
+        visited: st.visited,
+        truncated: st.truncated,
+    }
+}

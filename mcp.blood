@@ -1,0 +1,117 @@
+namespace bloodcleaner.mcp
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ScanArgs {
+    pub limit: Option<u64>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct RunArgs {
+    pub purge: Option<u64>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct StatusArgs {
+}
+
+fn scan_text(args: ScanArgs) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let home = match bloodcleaner.engine.home_dir() {
+        .Some(h) => h,
+        .None => return "home directory not found (set USERPROFILE or HOME)",
+    }
+    let cfg = bloodcleaner.engine.Config.for_home(home)
+    let st = bloodcleaner.engine.scan(cfg)
+    let requested = args.limit ?? 50
+    let max = if requested > 500 { 500 } else { requested }
+    let out = "scan: home=${st.home} candidates=${st.items.len()} skipped_tracked=${st.skipped_tracked} visited=${st.visited} truncated=${st.truncated}\n"
+    let shown: u64 = 0
+    for f in st.items {
+        if shown >= max { break }
+        let tag = if f.dir { "dir" } else { "file" }
+        out = std.text.concat(out, "  [${f.category.label()}] ${tag} ${f.bytes}b ${f.path}\n")
+        shown += 1
+    }
+    out
+}
+
+fn run_text(args: RunArgs) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let home = match bloodcleaner.engine.home_dir() {
+        .Some(h) => h,
+        .None => return "home directory not found (set USERPROFILE or HOME)",
+    }
+    let cfg = bloodcleaner.engine.Config.for_home(home)
+    let limit = args.purge ?? bloodcleaner.engine.DEFAULT_PURGE
+    let report = bloodcleaner.engine.run(cfg, limit, std.sys.Clock.wall())
+    bloodcleaner.format_run(report)
+}
+
+fn status_text() -> str needs { std.sys.Env, std.sys.Fs } {
+    let home = match bloodcleaner.engine.home_dir() {
+        .Some(h) => h,
+        .None => return "home directory not found (set USERPROFILE or HOME)",
+    }
+    let cfg = bloodcleaner.engine.Config.for_home(home)
+    bloodcleaner.format_status(bloodcleaner.engine.status(cfg))
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    try {
+        let scan_schema = mcp.Schema.parse(
+            r#"{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"description":"Max candidates to list (default 50, max 500)."}},"additionalProperties":false}"#,
+        )?
+        let run_schema = mcp.Schema.parse(
+            r#"{"type":"object","properties":{"purge":{"type":"integer","minimum":0,"description":"How many of the oldest stored items to permanently delete (default 10)."}},"additionalProperties":false}"#,
+        )?
+        let status_schema = mcp.Schema.parse(
+            r#"{"type":"object","properties":{},"additionalProperties":false}"#,
+        )?
+        let catalog = mcp.Catalog.new(
+            tools: [
+                mcp.Tool.new("scan", "List deterministic residue candidates in the user home without touching anything.", move scan_schema),
+                mcp.Tool.new("run", "Scan the homepage, move residue into the central store, then permanently delete the N oldest stored items.", move run_schema),
+                mcp.Tool.new("status", "Show what is waiting in the central store.", move status_schema),
+            ],
+        )?
+        let session = mcp.Session.new(mcp.Session.Config.new("bloodcleaner", "0.1.0"), move catalog)?
+        let runner = mcp.stdio.Runner.new()
+        while runner.next(mut session)? is .Some(event) {
+            match move event {
+                .CallTool(call) => {
+                    let out = if call.name == "scan" {
+                        match try call.decode<ScanArgs>() {
+                            .Ok(args) => mcp.Tool.Result.text(scan_text(args)),
+                            .Err(bad) => mcp.Tool.Result.error(bad.format()),
+                        }
+                    } else if call.name == "run" {
+                        match try call.decode<RunArgs>() {
+                            .Ok(args) => mcp.Tool.Result.text(run_text(args)),
+                            .Err(bad) => mcp.Tool.Result.error(bad.format()),
+                        }
+                    } else if call.name == "status" {
+                        match try call.decode<StatusArgs>() {
+                            .Ok(_) => mcp.Tool.Result.text(status_text()),
+                            .Err(bad) => mcp.Tool.Result.error(bad.format()),
+                        }
+                    } else {
+                        mcp.Tool.Result.error("unknown tool: ${call.name}")
+                    }
+                    let _ = session.reply_tool(call.id, move out)
+                }
+                _ => ()
+            }
+        }
+        0
+    } catch {
+        mcp.Error { message, .. } => {
+            std.sys.Stdio.eprintln("bloodcleaner-mcp: $message")
+            1
+        }
+        mcp.stdio.Error { message, .. } => {
+            std.sys.Stdio.eprintln("bloodcleaner-mcp: $message")
+            1
+        }
+    }
+}

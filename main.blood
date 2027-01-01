@@ -1,0 +1,224 @@
+namespace bloodcleaner
+
+const TASK_NAME: str = "BloodCleaner"
+
+pub fn usage() -> str {
+    "bloodcleaner - deterministic residue cleaner (no AI, no tokens)\n\nCommands:\n  bloodcleaner run [--purge N] [--home PATH] [--quiet]\n      Scan the home, move residue into ~/.bloodcleaner/store, then permanently delete the N oldest stored items (default 10).\n  bloodcleaner scan [--limit N] [--home PATH]\n      List residue candidates without touching anything (default limit 50).\n  bloodcleaner status [--home PATH]\n      Show what is waiting in the central store.\n  bloodcleaner schedule [--interval MIN] [--purge N] [--exe PATH]\n      Register a hidden scheduled task (default: every 60 minutes, purge 10) running the installed binary.\n  bloodcleaner unschedule\n      Remove the scheduled task.\n  bloodcleaner help\n\nOverride the home with --home or BLOODCLEANER_HOME.\nWhitelist: ~/.bloodcleaner/whitelist.txt (one path relative to home per line).\nMCP stdio entry: blood build bloodcleaner.mcp.main\n"
+}
+
+fn emit(text: str) needs { std.sys.Stdio } {
+    let r: Result<(), std.sys.IoError> = try std.sys.Stdio.write_out(text)
+    let _ = r
+}
+
+fn bad(msg: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("bloodcleaner: ${msg}")
+    2
+}
+
+fn parse_num(s: str) -> Option<u64> {
+    let v: Option<u64> = try std.text.parse_u64(std.text.trim(s))
+    v
+}
+
+fn resolve_home(home_arg: Option<str>) -> Option<str> needs { std.sys.Env } {
+    match home_arg {
+        .Some(h) => .Some(h.clone()),
+        .None => bloodcleaner.engine.home_dir(),
+    }
+}
+
+fn format_bytes(n: u64) -> str {
+    if n < 1024 { return "${n} B" }
+    if n < 1048576 { return "${n / 1024} KB" }
+    if n < 1073741824 { return "${n / 1048576} MB" }
+    "${n / 1073741824} GB"
+}
+
+pub fn format_run(r: bloodcleaner.engine.RunReport) -> str {
+    "bloodcleaner run: date=${r.date} candidates=${r.candidates} collected=${r.collected} failed=${r.failed} purged=${r.purged}/${r.purge_limit} skipped_tracked=${r.skipped_tracked} visited=${r.visited} truncated=${r.truncated}\nstore=${r.store}\n"
+}
+
+pub fn format_status(s: bloodcleaner.engine.StoreStatus) -> str {
+    "store: ${s.store}\nitems waiting: ${s.items} (${format_bytes(s.bytes)} originais)\ndates: ${s.dates} oldest: ${s.oldest}\n"
+}
+
+fn cmd_scan(args: Vec<str>, home_arg: Option<str>, limit: Option<u64>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let home = match resolve_home(home_arg) {
+        .Some(h) => h,
+        .None => return bad("home nao encontrada; use --home PATH"),
+    }
+    let cfg = bloodcleaner.engine.Config.for_home(home)
+    let st = bloodcleaner.engine.scan(cfg)
+    let max = limit ?? 50
+    let text = "scan: home=${st.home} candidates=${st.items.len()} skipped_tracked=${st.skipped_tracked} visited=${st.visited} truncated=${st.truncated}\n"
+    emit(text)
+    let shown: u64 = 0
+    for f in st.items {
+        if shown >= max { break }
+        let tag = if f.dir { "dir" } else { "file" }
+        emit("  [${f.category.label()}] ${tag} ${f.bytes}b ${f.path}\n")
+        shown += 1
+    }
+    if st.items.len() > shown {
+        emit("  ... ${st.items.len() - shown} more (use --limit N)\n")
+    }
+    0
+}
+
+fn cmd_run(home_arg: Option<str>, purge_arg: Option<u64>, quiet: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
+    let home = match resolve_home(home_arg) {
+        .Some(h) => h,
+        .None => return bad("home nao encontrada; use --home PATH"),
+    }
+    let cfg = bloodcleaner.engine.Config.for_home(home)
+    let limit = purge_arg ?? bloodcleaner.engine.DEFAULT_PURGE
+    let report = bloodcleaner.engine.run(cfg, limit, std.sys.Clock.wall())
+    if !quiet || report.collected > 0 || report.purged > 0 {
+        emit(format_run(report))
+    }
+    0
+}
+
+fn cmd_status(home_arg: Option<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let home = match resolve_home(home_arg) {
+        .Some(h) => h,
+        .None => return bad("home nao encontrada; use --home PATH"),
+    }
+    let cfg = bloodcleaner.engine.Config.for_home(home)
+    emit(format_status(bloodcleaner.engine.status(cfg)))
+    0
+}
+
+fn cmd_schedule(home_arg: Option<str>, interval: u64, purge: u64, exe_arg: Option<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    if interval == 0 { return bad("--interval precisa ser >= 1") }
+    let home = match resolve_home(home_arg) {
+        .Some(h) => h,
+        .None => return bad("home nao encontrada; use --home PATH"),
+    }
+    let cfg = bloodcleaner.engine.Config.for_home(home)
+    let store_root = cfg.store_root
+    let exe = match exe_arg {
+        .Some(p) => p,
+        .None => std.path.join(store_root, "bin\\bloodcleaner.exe"),
+    }
+    let exists_opt: Option<bool> = try std.sys.Fs.exists(exe)
+    if exists_opt != .Some(true) {
+        return bad("binario nao encontrado em ${exe}; copie o exe para la ou passe --exe PATH")
+    }
+    let made: Result<(), std.sys.IoError> = try std.sys.Fs.make_dir_all(store_root)
+    if made.is_err() { return bad("nao consegui criar ${store_root}") }
+    let vbs_path = std.path.join(store_root, "run-hidden.vbs")
+    // WScript.Shell.Run with 0 hides the console window completely.
+    let vbs = std.text.concat(
+        "Set sh = CreateObject(\"WScript.Shell\")\r\nsh.Run Chr(34) & \"",
+        std.text.concat(exe, "\" & Chr(34) & \" run --quiet --purge ${purge}\", 0, False\r\n"),
+    )
+    let wrote: Result<(), std.sys.IoError> = try std.sys.write_text(vbs_path, vbs)
+    if wrote.is_err() { return bad("nao consegui escrever ${vbs_path}") }
+    let cmd = std.sys.command("schtasks.exe")
+    std.sys.arg(mut cmd, "/create")
+    std.sys.arg(mut cmd, "/tn")
+    std.sys.arg(mut cmd, TASK_NAME)
+    std.sys.arg(mut cmd, "/tr")
+    std.sys.arg(mut cmd, "wscript.exe \"${vbs_path}\"")
+    std.sys.arg(mut cmd, "/sc")
+    std.sys.arg(mut cmd, "minute")
+    std.sys.arg(mut cmd, "/mo")
+    std.sys.arg(mut cmd, "${interval}")
+    std.sys.arg(mut cmd, "/f")
+    let ran: Option<std.sys.Output> = try std.sys.Process.run(cmd)
+    match ran {
+        .Some(_) => {
+            emit("scheduled: task=${TASK_NAME} every=${interval}min purge=${purge} exe=${exe}\n")
+            0
+        }
+        .None => bad("schtasks falhou ao registrar a tarefa ${TASK_NAME}"),
+    }
+}
+
+fn cmd_unschedule() -> u8 needs { std.sys.Process, std.sys.Stdio } {
+    let cmd = std.sys.command("schtasks.exe")
+    std.sys.arg(mut cmd, "/delete")
+    std.sys.arg(mut cmd, "/tn")
+    std.sys.arg(mut cmd, TASK_NAME)
+    std.sys.arg(mut cmd, "/f")
+    let ran: Option<std.sys.Output> = try std.sys.Process.run(cmd)
+    match ran {
+        .Some(_) => { emit("unscheduled: task=${TASK_NAME}\n"); 0 }
+        .None => bad("schtasks falhou ao remover a tarefa ${TASK_NAME}"),
+    }
+}
+
+fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
+    if args.len() == 0 { return cmd_run(.None, .None, false) }
+    let first = args[0]
+    if first == "help" || first == "--help" || first == "-h" {
+        emit(usage())
+        return 0
+    }
+    let is_cmd = !first.starts_with("-")
+    let cmd = if is_cmd { first.clone() } else { "run".clone() }
+    let start: u64 = if is_cmd { 1 } else { 0 }
+    let purge: Option<u64> = .None
+    let home_arg: Option<str> = .None
+    let exe_arg: Option<str> = .None
+    let limit: Option<u64> = .None
+    let interval: u64 = 60
+    let quiet = false
+    let i = start
+    while i < args.len() {
+        let a = args[i]
+        if a == "--purge" || a == "-p" {
+            if i + 1 >= args.len() { return bad("--purge precisa de um valor") }
+            i += 1
+            match parse_num(args[i]) {
+                .Some(v) => { purge = .Some(v) }
+                .None => return bad("valor invalido para --purge"),
+            }
+        } else if a == "--home" {
+            if i + 1 >= args.len() { return bad("--home precisa de um caminho") }
+            i += 1
+            home_arg = .Some(args[i].clone())
+        } else if a == "--exe" {
+            if i + 1 >= args.len() { return bad("--exe precisa de um caminho") }
+            i += 1
+            exe_arg = .Some(args[i].clone())
+        } else if a == "--limit" {
+            if i + 1 >= args.len() { return bad("--limit precisa de um valor") }
+            i += 1
+            match parse_num(args[i]) {
+                .Some(v) => { limit = .Some(v) }
+                .None => return bad("valor invalido para --limit"),
+            }
+        } else if a == "--interval" {
+            if i + 1 >= args.len() { return bad("--interval precisa de um valor") }
+            i += 1
+            match parse_num(args[i]) {
+                .Some(v) => { interval = v }
+                .None => return bad("valor invalido para --interval"),
+            }
+        } else if a == "--quiet" || a == "-q" {
+            quiet = true
+        } else {
+            return bad("opcao desconhecida: ${a}")
+        }
+        i += 1
+    }
+    if cmd == "run" { return cmd_run(home_arg, purge, quiet) }
+    if cmd == "scan" || cmd == "dry-run" { return cmd_scan(args, home_arg, limit) }
+    if cmd == "status" { return cmd_status(home_arg) }
+    if cmd == "schedule" { return cmd_schedule(home_arg, interval, purge ?? bloodcleaner.engine.DEFAULT_PURGE, exe_arg) }
+    if cmd == "unschedule" { return cmd_unschedule() }
+    bad("comando desconhecido: ${cmd} (use help)")
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    dispatch(std.os.args())
+}
+
+test "format bytes" {
+    assert format_bytes(512) == "512 B"
+    assert format_bytes(2048) == "2 KB"
+    assert format_bytes(5242880) == "5 MB"
+}
