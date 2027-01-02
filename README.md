@@ -1,8 +1,9 @@
 # ![BloodCleaner](assets/cover.png)
 
 <p align="center">
-  <strong>Windows CLI and MCP server</strong> written in <a href="https://github.com/anomalyco/blood">Blood</a><br>
-  Find temporary files, build caches and agent logs in your home directory. No API key required.
+  <strong>Find temporary files, build caches and coding agent logs on Windows.</strong><br>
+  Scan locally from the CLI or get a notice when your agent finishes a task.<br>
+  CLI and MCP server written in <a href="https://github.com/anomalyco/blood">Blood</a>. No API key required for scanning.
 </p>
 
 <p align="center">
@@ -16,6 +17,7 @@
   <a href="#rules">Rules</a> &ensp;
   <a href="#recovery">Recovery</a> &ensp;
   <a href="#mcp">MCP</a> &ensp;
+  <a href="#agent-alerts">Agent alerts</a> &ensp;
   <a href="#schedule">Schedule</a> &ensp;
   <a href="#repository">Repository</a> &ensp;
   <a href="CONTRIBUTING.md"><strong>Contribute</strong></a> &ensp;
@@ -23,11 +25,11 @@
 </p>
 
 > [!CAUTION]
-> **Start with `scan`.** Running `bloodcleaner` without arguments moves all matches and permanently deletes up to **10** stored items. That can include files it just moved. Deletion bypasses the Recycle Bin.
+> **Start with `scan`.** Running `bloodcleaner` without a command, even with just `--home`, moves all matches and permanently deletes up to **10** stored items. That can include files it just moved. Deletion bypasses the Recycle Bin.
 
 ## <img src="assets/icons/square-terminal.svg" width="32" height="24" alt="">Quick start
 
-Use PowerShell on Windows with [Blood 0.0.30](https://github.com/anomalyco/blood/tree/v0.0.30), its native Clang/LLVM toolchain and Git on `PATH`. Build both executables from source:
+Use PowerShell on Windows with [Blood 0.0.30](https://github.com/anomalyco/blood/tree/v0.0.30), its native Clang/LLVM toolchain and Git on `PATH`. Build the CLI first:
 
 ```powershell
 $repo = 'ygorxwzs-ui/bloodcleaner'
@@ -37,8 +39,6 @@ New-Item -ItemType Directory -Force dist
 
 blood build bloodcleaner.main `
   -o dist\bloodcleaner.exe
-blood build bloodcleaner.mcp.main `
-  -o dist\bloodcleaner-mcp.exe
 ```
 
 ### Try a read-only scan
@@ -57,11 +57,36 @@ Set-Content "$dir\notes.md" "keep"
 .\dist\bloodcleaner.exe scan --home $demo
 ```
 
-Look for `candidates=1` and `[temp]` beside `draft.tmp`. Both files are still in `Downloads`. To preview your configured home directory, omit `--home`:
+Look for `candidates=1` and `[temp]` beside `draft.tmp`. Both files are still in `Downloads`.
+
+To preview your configured home directory, omit `--home`. The output includes local paths. Redact them before sharing.
 
 ```powershell
 .\dist\bloodcleaner.exe scan --limit 100
 ```
+
+### Agent alerts
+
+![Sample BloodCleaner notice with a red pixel drop and 23 matches: 3 from the session, 8 from the project and 12 elsewhere in the home folder.](assets/agent-alert.png)
+
+**[Set up your client](integrations/README.md)** to get a count of new matches without putting filenames in the notice. The optional hooks require Node.js. They only run `scan` and read your alert settings. Dismissing a notice leaves every candidate in place.
+
+| Count | What it covers |
+| :--- | :--- |
+| Session | Matches in the working folder that were absent from the session's first scan. Other processes may have created them. |
+| Project | Other newly reported matches in the working folder. |
+| Computer | Matches elsewhere in your configured home folder. The first check runs at the first eligible completion, then every **24 hours** during use. |
+
+Open `/bloodcleaner` in OpenCode, Claude Code, Gemini CLI or Hermes CLI. Codex uses `$bloodcleaner`. Hermes reports at session close. Other clients check at the end of a turn. Colors depend on the client.
+
+With [MCP](#mcp) connected, ask **“Set BloodCleaner computer scans to every 48 hours.”** You can also read or change the setting directly:
+
+```powershell
+.\dist\bloodcleaner.exe alerts
+.\dist\bloodcleaner.exe alerts --hours 48
+```
+
+The interval applies across clients using the same home. It won't start a background process or change the [Windows cleanup task](#schedule).
 
 ## <img src="assets/icons/terminal.svg" width="32" height="24" alt="">CLI
 
@@ -69,6 +94,7 @@ Look for `candidates=1` and `[temp]` beside `draft.tmp`. Both files are still in
 | :--- | :--- |
 | `scan` | Preview matches. `--limit N` controls how many paths you see (default **50**). |
 | `status` | Inspect the store: item count, recorded bytes and oldest collection date. |
+| `alerts` | Show [agent alert settings](#agent-alerts). `--hours N` changes the computer check interval (1–8760 whole hours). |
 | `run` | **Move** all matches, then **delete** up to 10 stored items. Set `--purge N` to change the count. |
 | `run -p 0` | Same as `run --purge 0`. Move all matches and keep every stored item. |
 | `schedule` | Register a recurring [Windows task](#schedule). |
@@ -116,7 +142,7 @@ Downloads/report.bak
 
 The scanner skips entries marked hidden by the filesystem and folders such as `.git`, `.bloodcleaner`, `node_modules`, `OneDrive*`, `AppData`, `.ssh`, `.config`, `.codex` and `.claude`. Desktop and Downloads are in scope by default.
 
-Inside a detected repository, BloodCleaner skips a candidate when `git ls-files -- <path>` lists tracked files. Untracked and ignored files can still match. The check relies on Git output; nested repositories and Git errors can leave files unprotected.
+Inside a detected repository, BloodCleaner checks `git ls-files -- <path>` **before adding a match to the candidate list**. A tracked file or a directory containing tracked files is skipped when Git lists it. `run` finishes scanning before moving anything. Untracked and ignored files can still match. Nested repositories and Git errors can leave files unprotected.
 
 An exclusion can be an absolute path, a path relative to the root or a project key. The key is the first directory under the root, or `home` for direct matches. Exclusions affect future scans. They do not protect entries already in the store from purging.
 
@@ -164,7 +190,14 @@ Collection uses a filesystem rename. Locked files or moves across volumes can fa
 
 ## <img src="assets/icons/plug.svg" width="32" height="24" alt="">MCP
 
-For clients that use `mcpServers`, replace the example paths with absolute paths to the executable and a **dedicated test folder**. The server uses stdio and reads one JSON-RPC message per line.
+Build the server from the repository root after [Quick start](#quick-start):
+
+```powershell
+blood build bloodcleaner.mcp.main `
+  -o dist\bloodcleaner-mcp.exe
+```
+
+For clients that use `mcpServers`, replace the example paths with absolute paths to the executable and a **dedicated test folder**. Use the same `BLOODCLEANER_HOME` for the hooks and the server so settings apply to both. The server uses stdio and reads one JSON-RPC message per line.
 
 ```json
 {
@@ -184,6 +217,7 @@ For clients that use `mcpServers`, replace the example paths with absolute paths
 | :--- | :--- | :--- |
 | `scan` | `{"limit":25}` | Preview up to 500 matches. Default: 50. |
 | `status` | `{}` | Read the store summary. |
+| `alerts` | `{}` or `{"hours":12}` | Read settings or change the interval for read-only computer scans. Default: 24 hours. |
 | `run` | `{"purge":0}` | Move matches. Omitting `purge` also deletes up to 10 stored items. |
 
 Require approval for `run` in your client. The server rejects unknown fields, including a per-call `home` override. Without `BLOODCLEANER_HOME`, it falls back to `USERPROFILE` or `HOME`.
@@ -226,6 +260,8 @@ The query should report that the task no longer exists.
 bloodcleaner/
 ├── main.blood          CLI and scheduler
 ├── mcp.blood           Stdio server
+├── alerts.blood        Shared alert preferences
+├── integrations/       Optional client hooks and commands
 ├── engine.blood        Scan and storage
 ├── rules.blood         Match and skip
 ├── rules_tests.blood   Rule tests
@@ -234,6 +270,7 @@ bloodcleaner/
 ├── assets/
 │   ├── cover.svg       Editable artwork
 │   ├── cover.png       README cover
+│   ├── agent-alert.png Sample terminal notice
 │   ├── collection.svg  Store diagram
 │   ├── icons/          Lucide and license
 │   └── support/        Support buttons
@@ -249,6 +286,8 @@ Both [the CLI](main.blood) and [the MCP server](mcp.blood) use [the same engine]
 blood check --all-errors
 blood test
 ```
+
+After building the [CLI](#quick-start) and [MCP server](#mcp), run `node --test integrations/alerts.test.mjs` to check interval changes, Git exclusions and duplicate notices in disposable folders.
 
 ### Help improve BloodCleaner
 
