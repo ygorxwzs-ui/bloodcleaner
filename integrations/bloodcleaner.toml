@@ -1,0 +1,7 @@
+description = "Show or change the BloodCleaner computer scan interval"
+prompt = """
+Use only the BloodCleaner MCP alerts tool. The requested interval in hours is: {{args}}
+If blank, call alerts with {} and show the settings and /bloodcleaner 12 as an example.
+If it is an integer from 1 to 8760, call alerts with that hours value and show the result.
+Otherwise ask for a whole number. Never run cleanup, scheduling, or a scan.
+"""
