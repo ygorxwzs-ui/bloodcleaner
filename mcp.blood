@@ -85,7 +85,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Proc
                 mcp.Tool.new("alerts", "Read BloodCleaner alert settings or set the computer scan interval in hours. Requires the optional client hooks for notifications. Never runs cleanup.", move alert_schema),
             ],
         )?
-        let session = mcp.Session.new(mcp.Session.Config.new("bloodcleaner", "0.1.0"), move catalog)?
+        let session = mcp.Session.new(mcp.Session.Config.new("bloodcleaner", "0.1.0-beta.1"), move catalog)?
         let runner = mcp.stdio.Runner.new()
         while runner.next(mut session)? is .Some(event) {
             match move event {
