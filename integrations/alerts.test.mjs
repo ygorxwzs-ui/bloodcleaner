@@ -22,6 +22,23 @@ function fixture(t) {
   return { home, cwd, options, invoke }
 }
 
+test('startup and flags without a command never trigger cleanup', t => {
+  const { home, options } = fixture(t)
+  const file = join(home, 'keep.tmp')
+  writeFileSync(file, 'safe')
+  const help = execFileSync(cli, ['help'], options)
+  assert.match(help, /bloodcleaner scan/)
+  assert.equal(execFileSync(cli, [], options), help)
+  for (const args of [['--home', home], ['--quiet'], ['-p', '0'], ['--purge', '10']]) {
+    const result = spawnSync(cli, args, options)
+    assert.equal(result.status, 2)
+    assert.match(result.stderr, /command/i)
+  }
+  assert.match(execFileSync(cli, ['scan', '--home', home], options), /keep\.tmp/)
+  assert.equal(readFileSync(file, 'utf8'), 'safe')
+  assert.deepEqual(readdirSync(home).sort(), ['keep.tmp', 'my project'])
+})
+
 test('alert settings are isolated from cleanup and scheduling', t => {
   const { home, options } = fixture(t)
   const settings = (...args) => spawnSync(cli, ['alerts', ...args], options)

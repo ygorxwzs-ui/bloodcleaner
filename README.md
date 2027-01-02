@@ -24,7 +24,7 @@
 ## <img src="assets/icons/square-terminal.svg" width="32" height="24" alt="">Quick start
 
 > [!CAUTION]
-> **Start with `scan`.** Omitting the command, even with `--home`, runs cleanup. It moves all matches and permanently deletes up to **10** stored items, possibly including new arrivals. Deletion bypasses the Recycle Bin.
+> **Start with `scan`.** With no arguments, the CLI displays help. `run` moves every match and permanently deletes up to **10** stored items by default, including files it may have just moved. Deletion bypasses the Recycle Bin.
 
 **Build from source** in PowerShell with [Blood 0.0.30](https://github.com/anomalyco/blood/tree/v0.0.30), its native Clang/LLVM toolchain and Git on `PATH`.
 
@@ -110,7 +110,7 @@ The interval applies across clients using the same home. It won't start a backgr
 <summary><strong>Paths, aliases and report fields</strong></summary>
 
 - `scan`, `run` and `status` resolve the root in this order: `--home PATH`, `BLOODCLEANER_HOME`, `USERPROFILE`, `HOME`. Each root has its own `.bloodcleaner` directory.
-- `dry-run` aliases `scan`. `-p` means `--purge`; `-q` means `--quiet`. Use `help`, `-h` or `--help` for usage. Starting with a flag such as `--home` implies `run`.
+- `dry-run` aliases `scan`. `-p` means `--purge`; `-q` means `--quiet`. Use `help`, `-h` or `--help` for usage. Options such as `--home` require an explicit command. Update older scripts that relied on implicit cleanup.
 - `--quiet` suppresses the summary when nothing moves or gets purged. Check `failed` and `audit.log` for collection errors. `run` can exit successfully with failed moves.
 - The walker visits up to 60,000 entries. `truncated=true` signals the visit cap. The depth limit of 16 and unreadable directories can also prevent a complete scan without setting that flag.
 - `--limit` only shortens the preview. A subsequent `run` scans again and processes all matches it finds. `skipped_tracked` counts candidates skipped because of the Git check.

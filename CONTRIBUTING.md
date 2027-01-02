@@ -31,7 +31,7 @@ git diff --check
 For a manual check, follow the [read-only example](README.md#try-a-read-only-scan). Use a fresh PowerShell session. After creating `$demo`, set `$env:BLOODCLEANER_HOME = $demo` in that session and pass `--home $demo` to the CLI. Confirm the `home=` line in `scan` points to the test folder. For MCP, start a new server with the same environment variable. PowerShell reserves `$HOME`; use `$demo` for your test path.
 
 > [!CAUTION]
-> `scan` only lists matches. `run --purge 0` still moves them. Starting the CLI without arguments can permanently delete up to ten stored items.
+> Starting the CLI without arguments shows help. `scan` only lists matches. `run --purge 0` still moves them. An explicit `run` without a purge limit can permanently delete up to ten stored items.
 
 ## Submit a pull request
 
