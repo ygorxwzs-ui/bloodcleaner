@@ -1,9 +1,19 @@
-# ![BloodCleaner](assets/cover.png)
+![Blood Cleaner — Clear agent logs and caches.](assets/cover-1bit.png)
 
 <p align="center">
-  <strong>Find temporary files, build caches and coding agent logs on Windows.</strong><br>
-  Scan locally from the CLI or get a notice when your agent finishes a task.<br>
-  CLI and MCP server written in <a href="https://github.com/anomalyco/blood">Blood</a>. No API key required for scanning.
+  <strong>Review the files your coding agent leaves behind.</strong><br>
+  Windows CLI and MCP server written in <a href="https://github.com/anomalyco/blood">Blood</a>. Local scans require no API key.
+</p>
+
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> &ensp;
+  <a href="#agent-alerts">Agent alerts</a> &ensp;
+  <a href="#cli">CLI</a> &ensp;
+  <a href="#mcp">MCP</a> &ensp;
+  <a href="#rules">Rules</a> &ensp;
+  <a href="#recovery">Recovery</a> &ensp;
+  <a href="#schedule">Schedule</a> &ensp;
+  <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center">
@@ -11,39 +21,25 @@
   <a href="https://github.com/sponsors/ygorxwzs-ui"><img src="assets/support/github-sponsors.svg" width="156" height="44" alt="GitHub Sponsors"></a>
 </p>
 
-<p align="center">
-  <a href="#quick-start"><strong>Quick start</strong></a> &ensp;
-  <a href="#cli">CLI</a> &ensp;
-  <a href="#rules">Rules</a> &ensp;
-  <a href="#recovery">Recovery</a> &ensp;
-  <a href="#mcp">MCP</a> &ensp;
-  <a href="#agent-alerts">Agent alerts</a> &ensp;
-  <a href="#schedule">Schedule</a> &ensp;
-  <a href="#repository">Repository</a> &ensp;
-  <a href="CONTRIBUTING.md"><strong>Contribute</strong></a> &ensp;
-  <a href="https://github.com/ygorxwzs-ui/bloodcleaner/compare"><strong>Open a PR</strong></a>
-</p>
-
-> [!CAUTION]
-> **Start with `scan`.** Running `bloodcleaner` without a command, even with just `--home`, moves all matches and permanently deletes up to **10** stored items. That can include files it just moved. Deletion bypasses the Recycle Bin.
-
 ## <img src="assets/icons/square-terminal.svg" width="32" height="24" alt="">Quick start
 
-Use PowerShell on Windows with [Blood 0.0.30](https://github.com/anomalyco/blood/tree/v0.0.30), its native Clang/LLVM toolchain and Git on `PATH`. Build the CLI first:
+> [!CAUTION]
+> **Start with `scan`.** Omitting the command, even with `--home`, runs cleanup. It moves all matches and permanently deletes up to **10** stored items, possibly including new arrivals. Deletion bypasses the Recycle Bin.
+
+**Build from source** in PowerShell with [Blood 0.0.30](https://github.com/anomalyco/blood/tree/v0.0.30), its native Clang/LLVM toolchain and Git on `PATH`.
 
 ```powershell
 $repo = 'ygorxwzs-ui/bloodcleaner'
 git clone "https://github.com/$repo.git"
 cd bloodcleaner
-New-Item -ItemType Directory -Force dist
+New-Item -ItemType Directory -Force dist | Out-Null
 
-blood build bloodcleaner.main `
-  -o dist\bloodcleaner.exe
+blood build bloodcleaner.main -o dist\bloodcleaner.exe
 ```
 
 ### Try a read-only scan
 
-Create a fresh folder with two files. Only `draft.tmp` should appear in the results.
+Create two files in a fresh test folder. Both should stay in place.
 
 ```powershell
 $name = [IO.Path]::GetRandomFileName()
@@ -57,7 +53,7 @@ Set-Content "$dir\notes.md" "keep"
 .\dist\bloodcleaner.exe scan --home $demo
 ```
 
-Look for `candidates=1` and `[temp]` beside `draft.tmp`. Both files are still in `Downloads`.
+Look for `candidates=1`. The `[temp]` entry points to `draft.tmp`. `notes.md` stays out of the list.
 
 To preview your configured home directory, omit `--home`. The output includes local paths. Redact them before sharing.
 
@@ -65,19 +61,24 @@ To preview your configured home directory, omit `--home`. The output includes lo
 .\dist\bloodcleaner.exe scan --limit 100
 ```
 
-### Agent alerts
+**Before you clean up:** [exclude files you want to keep](#protect-a-path), then scan again. `run --purge 0` still moves every match into the [store](#recovery).
+
+## Agent alerts
+
+[Connect your terminal](integrations/README.md) to see new matches after a task. The notice shows counts only. Ignoring it leaves your files in place.
 
 ![Sample BloodCleaner notice with a red pixel drop and 23 matches: 3 from the session, 8 from the project and 12 elsewhere in the home folder.](assets/agent-alert.png)
 
-**[Set up your client](integrations/README.md)** to get a count of new matches without putting filenames in the notice. The optional hooks require Node.js. They only run `scan` and read your alert settings. Dismissing a notice leaves every candidate in place.
+The optional hooks require Node.js. Open `/bloodcleaner` in OpenCode, Claude Code, Gemini CLI or Hermes CLI. Use `$bloodcleaner` in Codex. Hermes reports at session close. Colors depend on the client.
 
-| Count | What it covers |
+| Scope | What counts as new |
 | :--- | :--- |
-| Session | Matches in the working folder that were absent from the session's first scan. Other processes may have created them. |
+| Session | Matches absent from the first scan of the working folder. Other processes may have created them. |
 | Project | Other newly reported matches in the working folder. |
-| Computer | Matches elsewhere in your configured home folder. The first check runs at the first eligible completion, then every **24 hours** during use. |
+| Computer | Matches elsewhere in your configured home folder. Checked on first use, then every **24 hours** during use. |
 
-Open `/bloodcleaner` in OpenCode, Claude Code, Gemini CLI or Hermes CLI. Codex uses `$bloodcleaner`. Hermes reports at session close. Other clients check at the end of a turn. Colors depend on the client.
+<details>
+<summary><strong>Change the computer scan interval</strong></summary>
 
 With [MCP](#mcp) connected, ask **“Set BloodCleaner computer scans to every 48 hours.”** You can also read or change the setting directly:
 
@@ -87,6 +88,8 @@ With [MCP](#mcp) connected, ask **“Set BloodCleaner computer scans to every 48
 ```
 
 The interval applies across clients using the same home. It won't start a background process or change the [Windows cleanup task](#schedule).
+
+</details>
 
 ## <img src="assets/icons/terminal.svg" width="32" height="24" alt="">CLI
 
@@ -203,8 +206,7 @@ For clients that use `mcpServers`, replace the example paths with absolute paths
 {
   "mcpServers": {
     "bloodcleaner": {
-      "command":
-        "D:\\tools\\bloodcleaner-mcp.exe",
+      "command": "D:\\tools\\bloodcleaner-mcp.exe",
       "env": {
         "BLOODCLEANER_HOME": "D:\\demo"
       }
@@ -256,6 +258,9 @@ The query should report that the task no longer exists.
 
 ## <img src="assets/icons/folder-tree.svg" width="32" height="24" alt="">Repository
 
+<details>
+<summary><strong>Source files, integrations and artwork</strong></summary>
+
 ```text
 bloodcleaner/
 ├── main.blood          CLI and scheduler
@@ -268,8 +273,10 @@ bloodcleaner/
 ├── package.blood       Manifest
 ├── package.lock        Dependency pins
 ├── assets/
-│   ├── cover.svg       Editable artwork
-│   ├── cover.png       README cover
+│   ├── cover-1bit.svg  Editable pixel artwork
+│   ├── cover-1bit.png  Transparent README cover
+│   ├── cover.svg       Original artwork
+│   ├── cover.png       Original cover
 │   ├── agent-alert.png Sample terminal notice
 │   ├── collection.svg  Store diagram
 │   ├── icons/          Lucide and license
@@ -279,6 +286,8 @@ bloodcleaner/
 ├── AGENTS.md           Build notes
 └── README.md
 ```
+
+</details>
 
 Both [the CLI](main.blood) and [the MCP server](mcp.blood) use [the same engine](engine.blood). To check the package and run its tests:
 
@@ -301,6 +310,7 @@ For a rule change, include a test for a file that should match and one that must
 
 <p align="center">
   <a href="#quick-start">Back to quick start</a> &nbsp;·&nbsp;
+  <a href="#repository">Repository</a> &nbsp;·&nbsp;
   <a href="https://github.com/ygorxwzs-ui/bloodcleaner/issues">Report an issue</a> &nbsp;·&nbsp;
   <a href="assets/icons/LICENSE.txt">Icon credits</a>
 </p>
