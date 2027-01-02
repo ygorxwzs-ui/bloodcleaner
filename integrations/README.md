@@ -1,8 +1,8 @@
 # BloodCleaner in your terminal
 
-Build the [Windows CLI](../README.md#quick-start) in `dist/` and install Node.js with `node` on PATH. Build the [MCP server](../README.md#mcp) too if you want to change settings by asking your agent. Keep the checkout in a trusted, stable folder. The adapters use Node's standard library and the local Blood CLI. Hermes also uses its own Python plugin runtime.
+Extract the [Windows ZIP](../README.md#quick-start) or build the CLI in `dist/`. Keep `integrations/` next to `dist/` in a trusted, stable folder and install Node.js with `node` on PATH. To change settings by asking your agent, connect the [MCP server](../README.md#mcp) included in the ZIP. Hermes also uses its own Python plugin runtime.
 
-From the repository root, preview the notice with sample counts and check the current interval. Neither command scans your files.
+From the folder containing `dist/`, preview the notice with sample counts and check the current interval. Neither command scans your files.
 
 ```powershell
 node integrations/alerts.mjs preview

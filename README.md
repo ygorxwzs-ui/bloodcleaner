@@ -6,6 +6,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/ygorxwzs-ui/bloodcleaner/releases/download/v0.1.0-beta.1/bloodcleaner-windows-x64.zip"><img src="assets/download.svg" width="266" height="44" alt="Download for Windows x64 (ZIP)"></a><br>
+  <a href="https://github.com/ygorxwzs-ui/bloodcleaner/releases/tag/v0.1.0-beta.1">v0.1.0-beta.1 · Release notes and SHA-256 checksums</a>
+</p>
+
+<p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> &ensp;
   <a href="#agent-alerts">Agent alerts</a> &ensp;
   <a href="#cli">CLI</a> &ensp;
@@ -26,7 +31,18 @@
 > [!CAUTION]
 > **Start with `scan`.** With no arguments, the CLI displays help. `run` moves every match and permanently deletes up to **10** stored items by default, including files it may have just moved. Deletion bypasses the Recycle Bin.
 
-**Build from source** in PowerShell with [Blood 0.0.30](https://github.com/anomalyco/blood/tree/v0.0.30), its native Clang/LLVM toolchain and Git on `PATH`.
+**Windows x64:** [Download the ZIP](https://github.com/ygorxwzs-ui/bloodcleaner/releases/download/v0.1.0-beta.1/bloodcleaner-windows-x64.zip), extract it into a new folder and open PowerShell in the folder containing `dist`. No installer or Blood compiler is needed. Keep Git on `PATH` so BloodCleaner can check tracked files.
+
+```powershell
+.\dist\bloodcleaner.exe help
+```
+
+Use `bloodcleaner.exe` in the terminal. `bloodcleaner-mcp.exe` is optional and runs through an [MCP client](#mcp). Neither opens a desktop window. If Windows reports a missing `VCRUNTIME140.dll`, install Microsoft's [Visual C++ Redistributable for x64](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+<details>
+<summary><strong>Build from source instead</strong></summary>
+
+Use PowerShell with [Blood 0.0.30](https://github.com/anomalyco/blood/tree/v0.0.30), its native Clang/LLVM toolchain and Git on `PATH`.
 
 ```powershell
 $repo = 'ygorxwzs-ui/bloodcleaner'
@@ -36,6 +52,8 @@ New-Item -ItemType Directory -Force dist | Out-Null
 
 blood build bloodcleaner.main -o dist\bloodcleaner.exe
 ```
+
+</details>
 
 ### Try a read-only scan
 
@@ -193,7 +211,7 @@ Collection uses a filesystem rename. Locked files or moves across volumes can fa
 
 ## <img src="assets/icons/plug.svg" width="32" height="24" alt="">MCP
 
-Build the server from the repository root after [Quick start](#quick-start):
+The Windows ZIP includes `dist\bloodcleaner-mcp.exe`. If you’re building from source, run this from the repository root after [Quick start](#quick-start):
 
 ```powershell
 blood build bloodcleaner.mcp.main `
