@@ -282,6 +282,7 @@ bloodcleaner/
 │   ├── icons/          Lucide and license
 │   └── support/        Support buttons
 ├── .github/            PR template
+├── LICENSE             MIT license
 ├── CONTRIBUTING.md     Contributor guide
 ├── AGENTS.md           Build notes
 └── README.md
@@ -297,6 +298,8 @@ blood test
 ```
 
 After building the [CLI](#quick-start) and [MCP server](#mcp), run `node --test integrations/alerts.test.mjs` to check interval changes, Git exclusions and duplicate notices in disposable folders.
+
+BloodCleaner is available under the [MIT License](LICENSE). The [icons](assets/icons/LICENSE.txt) and [support buttons](assets/support/NOTICE.txt) have their own notices.
 
 ### Help improve BloodCleaner
 
