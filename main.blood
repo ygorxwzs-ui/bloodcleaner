@@ -153,8 +153,21 @@ fn cmd_unschedule() -> u8 needs { std.sys.Process, std.sys.Stdio } {
 fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
     if args.len() == 0 { return cmd_run(.None, .None, false) }
     let first = args[0]
+    if first == "alerts" {
+        let hours: Option<u64> = .None
+        if args.len() != 1 {
+            if args.len() != 3 || args[1] != "--hours" { return bad("usage: alerts [--hours N]") }
+            hours = parse_num(args[2])
+            if !hours.is_some() { return bad("Use 1 to 8760 whole hours") }
+        }
+        return match alert_settings(hours) {
+            .Ok(text) => { emit("${text}\n"); 0 }
+            .Err(msg) => bad(msg),
+        }
+    }
     if first == "help" || first == "--help" || first == "-h" {
         emit(usage())
+        emit("  bloodcleaner alerts [--hours N]\n      Show settings or change the home scan interval for agent alerts (default: 24h).\n")
         return 0
     }
     let is_cmd = !first.starts_with("-")

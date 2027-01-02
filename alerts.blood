@@ -1,0 +1,33 @@
+namespace bloodcleaner
+
+// This preference only controls read-only notifications, never the scheduled task.
+pub fn alert_settings(hours: Option<u64>) -> Result<str, str> needs { std.sys.Env, std.sys.Fs } {
+    let home = match bloodcleaner.engine.home_dir() {
+        .Some(h) => h,
+        .None => return .Err("Home directory not found"),
+    }
+    let cfg = bloodcleaner.engine.Config.for_home(home)
+    let path = std.path.join(cfg.store_root, "alert-hours.txt")
+    let interval: u64 = 24
+    if hours is .Some(n) {
+        if n < 1 || n > 8760 { return .Err("Use 1 to 8760 whole hours") }
+        let made: Result<(), std.sys.IoError> = try std.sys.Fs.make_dir_all(cfg.store_root)
+        if made.is_err() { return .Err("Cannot create the settings directory") }
+        let wrote: Result<(), std.sys.IoError> = try std.sys.write_text(path, "${n}\n")
+        if wrote.is_err() { return .Err("Cannot save the interval") }
+        interval = n
+    } else {
+        let exists: Option<bool> = try std.sys.Fs.exists(path)
+        if exists != .Some(false) {
+            let text: Option<str> = try std.sys.Fs.read_text(path)
+            if text is .Some(s) {
+                let parsed: Option<u64> = try std.text.parse_u64(std.text.trim(s))
+                interval = parsed ?? 0
+                if interval < 1 || interval > 8760 { return .Err("Invalid alert interval") }
+            } else {
+                return .Err("Cannot read the alert interval")
+            }
+        }
+    }
+    .Ok("Computer: every ${interval}h during use (default: 24h)\nSession + project: at task end when supported\nAutomatic cleanup: off (alerts only)")
+}
