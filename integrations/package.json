@@ -1,0 +1,9 @@
+{
+  "name": "opencode-bloodcleaner",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "exports": {
+    "./tui": "./tui.mjs"
+  }
+}
