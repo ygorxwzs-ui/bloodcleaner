@@ -17,6 +17,12 @@ pub struct RunArgs {
 pub struct StatusArgs {
 }
 
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct AlertArgs {
+    pub hours: Option<u64>
+}
+
 fn scan_text(args: ScanArgs) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let home = match bloodcleaner.engine.home_dir() {
         .Some(h) => h,
@@ -68,11 +74,15 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Proc
         let status_schema = mcp.Schema.parse(
             r#"{"type":"object","properties":{},"additionalProperties":false}"#,
         )?
+        let alert_schema = mcp.Schema.parse(
+            r#"{"type":"object","properties":{"hours":{"type":"integer","minimum":1,"maximum":8760,"description":"Only set on explicit request. Omit to read settings."}},"additionalProperties":false}"#,
+        )?
         let catalog = mcp.Catalog.new(
             tools: [
                 mcp.Tool.new("scan", "List deterministic residue candidates in the user home without touching anything.", move scan_schema),
                 mcp.Tool.new("run", "Scan the homepage, move residue into the central store, then permanently delete the N oldest stored items.", move run_schema),
                 mcp.Tool.new("status", "Show what is waiting in the central store.", move status_schema),
+                mcp.Tool.new("alerts", "Read BloodCleaner alert settings or set the computer scan interval in hours. Requires the optional client hooks for notifications. Never runs cleanup.", move alert_schema),
             ],
         )?
         let session = mcp.Session.new(mcp.Session.Config.new("bloodcleaner", "0.1.0"), move catalog)?
@@ -88,6 +98,14 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Proc
                     } else if call.name == "run" {
                         match try call.decode<RunArgs>() {
                             .Ok(args) => mcp.Tool.Result.text(run_text(args)),
+                            .Err(bad) => mcp.Tool.Result.error(bad.format()),
+                        }
+                    } else if call.name == "alerts" {
+                        match try call.decode<AlertArgs>() {
+                            .Ok(args) => match bloodcleaner.alert_settings(args.hours) {
+                                .Ok(text) => mcp.Tool.Result.text(text),
+                                .Err(msg) => mcp.Tool.Result.error(msg),
+                            },
                             .Err(bad) => mcp.Tool.Result.error(bad.format()),
                         }
                     } else if call.name == "status" {
