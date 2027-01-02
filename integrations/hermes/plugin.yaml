@@ -1,0 +1,6 @@
+name: bloodcleaner
+version: 0.1.0
+description: Local, read-only residue alerts for Hermes CLI
+provides_hooks:
+  - on_session_start
+  - on_session_finalize
